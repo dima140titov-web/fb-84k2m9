@@ -1,0 +1,2381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Семейный бюджет — дневной лимит, конверты, учёт расходов и план выхода из долгов" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Бюджет" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <title>Семейный бюджет — Дневной лимит, конверты и учёт плавающих доходов</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .safe-bottom { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+    .safe-top { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeSlide 0.2s ease-out; }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow { animation: spinSlow 1s linear infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+
+  <!-- App Container -->
+  <div class="w-full max-w-2xl min-h-screen bg-slate-50 shadow-sm flex flex-col relative">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-emerald-800 text-white px-4 safe-top pb-3.5 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight truncate">Семейный бюджет</h1>
+            <span id="syncDot" title="Статус синхронизации" class="w-2 h-2 rounded-full bg-emerald-300 shrink-0"></span>
+          </div>
+          <p id="headerSubtitle" class="text-xs text-emerald-200 mt-0.5 truncate">Карта Ozon 5 974 ₽ · до ЗП 6 дн.</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnHeaderSync" type="button" title="Синхронизировать с облаком" class="bg-emerald-700 hover:bg-emerald-600 active:scale-95 transition p-1.5 rounded-lg border border-emerald-600/60 flex items-center justify-center">
+            <i id="headerSyncIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btnModeToggle" type="button" class="text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 active:scale-95 transition px-2.5 py-1.5 rounded-lg border border-emerald-600/60">
+            88 000 ₽/мес
+          </button>
+          <button id="btnQuickAddTop" type="button" class="bg-white text-emerald-800 hover:bg-emerald-50 active:scale-95 transition font-bold text-xs px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Трата</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 px-3 sm:px-5 pt-4 safe-bottom space-y-4">
+
+      <!-- TAB 1: СЕГОДНЯ -->
+      <section id="tab-today" class="space-y-4 animate-fade">
+
+        <!-- Hero Daily Allowance Card -->
+        <div id="heroCard" class="rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white p-4 sm:p-5 shadow-md">
+          <!-- Calc Basis Switcher & Income Button -->
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="inline-flex bg-black/20 p-0.5 rounded-xl text-[11px] font-bold">
+              <button id="btnBasisCard" type="button" class="px-2.5 py-1 rounded-lg bg-white text-emerald-900 shadow-xs transition">По карте до ЗП</button>
+              <button id="btnBasisMonth" type="button" class="px-2.5 py-1 rounded-lg text-emerald-100 transition">План месяца</button>
+            </div>
+            <button id="btnOpenIncomeModal" type="button" class="text-[11px] font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95 transition px-3 py-1.5 rounded-lg shadow-xs flex items-center gap-1">
+              <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+              <span>+ Приход / Отпуск</span>
+            </button>
+          </div>
+
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div id="heroLabel" class="text-xs uppercase tracking-wider text-emerald-200 font-semibold">Можно потратить сегодня (с карты)</div>
+              <div id="todayRemainingVal" class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight">996 ₽</div>
+            </div>
+            <div class="text-right">
+              <div id="todayDateBadge" class="text-xs font-semibold bg-white/15 px-2.5 py-1 rounded-full">Сегодня</div>
+              <div id="daysLeftBadge" class="text-[11px] text-emerald-200 mt-1.5">До ЗП: 6 дн.</div>
+            </div>
+          </div>
+
+          <!-- 3 Envelopes Strip -->
+          <div class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/15 text-center">
+            <div class="bg-white/10 rounded-xl p-2">
+              <div class="text-[10px] text-emerald-200 uppercase font-semibold">Карта Ozon (жизнь)</div>
+              <div id="cardBalanceVal" class="text-sm font-bold mt-0.5">5 974 ₽</div>
+            </div>
+            <div class="bg-white/10 rounded-xl p-2">
+              <div class="text-[10px] text-emerald-200 uppercase font-semibold">Бронь кредитов</div>
+              <div id="loanReserveVal" class="text-sm font-bold mt-0.5">0 ₽</div>
+            </div>
+            <div class="bg-white/10 rounded-xl p-2">
+              <div id="thirdMetricLabel" class="text-[10px] text-emerald-200 uppercase font-semibold">Кредитки / Досрочка</div>
+              <div id="extraReserveVal" class="text-sm font-bold mt-0.5">0 ₽</div>
+            </div>
+          </div>
+
+          <!-- Urgent Credit Card Goal Progress Strip -->
+          <div id="urgentGoalStrip" class="mt-3 bg-black/20 rounded-xl px-3 py-2 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span id="urgentGoalLabel" class="font-semibold text-emerald-100 truncate">Цель: КК Газпромбанк</span>
+              <span id="urgentGoalNumbers" class="font-bold text-white shrink-0">0 ₽ / 9 000 ₽</span>
+            </div>
+            <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+              <div id="urgentGoalBar" class="h-full bg-amber-300 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-emerald-100 mt-3 pt-2 border-t border-white/10">
+            <span>Сегодня ушло: <strong id="todaySpentVal">0 ₽</strong> · Лимит дня: <strong id="dailyNormVal">996 ₽</strong></span>
+            <span id="vacationBadge" class="hidden bg-amber-400/25 text-amber-200 font-bold px-2 py-0.5 rounded-md">Режим «Отпуск»</span>
+          </div>
+
+          <p id="dailyHintText" class="text-xs text-emerald-100 mt-2 leading-relaxed">
+            Бронь на кредиты и буфер защищены отдельно — тратьте только с карты.
+          </p>
+        </div>
+
+        <!-- Quick Expense Entry Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-4 h-4 text-emerald-600"></i>
+              Быстрая запись расхода
+            </h2>
+            <div class="flex bg-slate-100 p-0.5 rounded-lg text-xs font-semibold">
+              <button type="button" data-who="Муж" class="who-btn px-2.5 py-1 rounded-md bg-white text-emerald-700 shadow-sm transition">Муж</button>
+              <button type="button" data-who="Жена" class="who-btn px-2.5 py-1 rounded-md text-slate-500 transition">Жена</button>
+            </div>
+          </div>
+
+          <div id="quickCatGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="relative flex-1">
+              <input id="quickAmount" type="number" inputmode="decimal" min="1" placeholder="Сумма, ₽" class="w-full pl-3 pr-8 py-2.5 rounded-xl border border-slate-300 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">₽</span>
+            </div>
+            <input id="quickNote" type="text" placeholder="Комментарий (необязательно)" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button id="btnAddQuickExpense" type="button" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] transition text-white font-bold text-sm px-5 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1.5">
+              <i data-lucide="check" class="w-4 h-4"></i>
+              <span>Записать</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+            <span class="text-[11px] text-slate-400 shrink-0">Быстро:</span>
+            <button type="button" data-preset="150" class="preset-amt text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg shrink-0">+150 ₽</button>
+            <button type="button" data-preset="300" class="preset-amt text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg shrink-0">+300 ₽</button>
+            <button type="button" data-preset="500" class="preset-amt text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg shrink-0">+500 ₽</button>
+            <button type="button" data-preset="1000" class="preset-amt text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg shrink-0">+1 000 ₽</button>
+          </div>
+        </div>
+
+        <!-- Daily Calendar Grid -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 id="calendarTitle" class="text-sm font-bold text-slate-800">Распределение бюджета по дням</h2>
+              <p class="text-xs text-slate-500">Нажмите на день, чтобы посмотреть или записать траты</p>
+            </div>
+            <button id="btnSelectToday" type="button" class="text-xs font-semibold text-emerald-700 hover:underline shrink-0">Сегодня</button>
+          </div>
+
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 text-center"></div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-2">
+              <span id="selectedDayLabel">Траты за сегодня</span>
+              <span id="selectedDayTotal" class="text-slate-900">0 ₽</span>
+            </div>
+            <div id="selectedDayList" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: РАСХОДЫ И ДОХОДЫ -->
+      <section id="tab-expenses" class="hidden space-y-4 animate-fade">
+        <!-- Income History Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">Поступления за месяц (факт)</h2>
+            <span id="totalIncomeFact" class="text-xs font-extrabold text-emerald-700">0 ₽</span>
+          </div>
+          <div id="incomeHistoryList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Category Budgets -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">Лимиты по категориям на месяц</h2>
+            <span id="totalBudgetCaption" class="text-xs font-semibold text-emerald-700">План: 88 000 ₽</span>
+          </div>
+          <div id="categoryBars" class="space-y-3"></div>
+        </div>
+
+        <!-- History Filter + List -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-800">История расходов</h2>
+            <div class="flex items-center gap-1.5">
+              <select id="filterWho" class="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-slate-50 font-medium text-slate-700">
+                <option value="all">Оба супруга</option>
+                <option value="Муж">Только муж</option>
+                <option value="Жена">Только жена</option>
+              </select>
+              <select id="filterCat" class="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-slate-50 font-medium text-slate-700">
+                <option value="all">Все категории</option>
+              </select>
+            </div>
+          </div>
+          <div id="fullHistoryList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ДОЛГИ И КАЛЕНДАРЬ -->
+      <section id="tab-debts" class="hidden space-y-4 animate-fade">
+        <div id="ozonAlertBox" class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-3">
+          <div class="bg-amber-100 text-amber-700 p-2 rounded-xl shrink-0">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+          </div>
+          <div class="text-xs text-amber-900 leading-relaxed">
+            <div id="ozonAlertTitle" class="font-bold text-amber-950">Ближайший обязательный платёж</div>
+            <span id="ozonAlertText">Проверьте резерв в брони кредитов до ближайшего списания.</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+            <div class="text-[11px] font-medium text-slate-500">Долги без ипотеки</div>
+            <div id="debtExMortgageVal" class="text-lg font-extrabold text-slate-900 mt-0.5">0 ₽</div>
+            <div id="debtProgressPct" class="text-[11px] text-emerald-600 font-semibold mt-0.5">Погашено 0%</div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+            <div class="text-[11px] font-medium text-slate-500">Платежи по кредитам</div>
+            <div id="monthlyDebtPmtVal" class="text-lg font-extrabold text-slate-900 mt-0.5">95 708 ₽</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">с учётом ипотеки 26 866 ₽</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <h2 class="text-sm font-bold text-slate-800">График поступлений и списаний</h2>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+              <span class="font-semibold text-slate-700">5-е число</span>
+              <span class="text-emerald-700 font-semibold">ЗП жены (по факту)</span>
+              <span class="text-rose-600 font-semibold">−9 017 ₽ (ГПБ)</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-100 bg-amber-50/70 px-1.5 rounded-lg">
+              <span class="font-bold text-amber-900">13-е число</span>
+              <span class="text-amber-700">Из брони кредитов!</span>
+              <span class="text-rose-700 font-bold">−26 825 ₽ (Озон)</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+              <span class="font-semibold text-slate-700">14-е число</span>
+              <span class="text-emerald-700 font-semibold">ЗП мужа (по факту)</span>
+              <span class="text-slate-400">На карту и бронь</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+              <span class="font-semibold text-slate-700">20-е число</span>
+              <span class="text-emerald-700 font-semibold">ЗП жены (по факту)</span>
+              <span class="text-slate-400">В бронь на Альфу</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+              <span class="font-semibold text-slate-700">24-е число</span>
+              <span class="text-slate-400">—</span>
+              <span class="text-rose-600 font-semibold">−33 000 ₽ (Альфа)</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5">
+              <span class="font-semibold text-slate-700">28-е число</span>
+              <span class="text-emerald-700 font-semibold">Аванс мужа (по факту)</span>
+              <span class="text-rose-600 font-semibold">−26 866 ₽ (Ипотека)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">Очередь погашения («Лавина»)</h2>
+            <span class="text-[11px] text-slate-500">Нажмите «Внести» при оплате</span>
+          </div>
+          <div id="debtListContainer" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ОБЛАКО / МЕНЮ -->
+      <section id="tab-menu" class="hidden space-y-4 animate-fade">
+        <div class="flex bg-slate-200/80 p-1 rounded-xl text-xs font-bold">
+          <button type="button" data-sub="sync" class="menu-sub-btn flex-1 py-2 rounded-lg bg-white text-emerald-800 shadow-sm transition">Облако / 2 тел.</button>
+          <button type="button" data-sub="shop" class="menu-sub-btn flex-1 py-2 rounded-lg text-slate-600 transition">Покупки</button>
+          <button type="button" data-sub="meals" class="menu-sub-btn flex-1 py-2 rounded-lg text-slate-600 transition">Меню (7 дн.)</button>
+        </div>
+
+        <div id="sub-sync" class="space-y-3">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-200 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="cloud" class="w-4 h-4 text-emerald-600"></i>
+                Синхронизация 2 телефонов (Google Таблица)
+              </h2>
+              <span id="syncStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Локально</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Включено умное слияние данных: при одновременном вводе трат на двух телефонах приложение сначала загружает свежую базу из облака, объединяет все записи по уникальным ID, пересчитывает остаток карты и только затем сохраняет общий итог.
+            </p>
+            <div class="space-y-2">
+              <label class="text-xs font-semibold text-slate-700 block">Ссылка веб-приложения Google Apps Script</label>
+              <input id="syncUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btnSaveSyncUrl" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>Сохранить и синхр.</span>
+                </button>
+                <button id="btnPullCloud" type="button" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                  <span>Обновить с облака</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">Обновлённый Apps Script (с защитой LockService):</span>
+                <button id="btnCopyAppsScript" type="button" class="text-xs font-bold text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Скопировать скрипт</span>
+                </button>
+              </div>
+              <ol class="text-[11px] text-slate-600 space-y-1 list-decimal list-inside leading-relaxed">
+                <li>Откройте Google Таблицу → <b>Расширения → Apps Script</b>.</li>
+                <li>Замените код на скрипт ниже (добавляет серверную блокировку и защиту от дублей в «Учёт расходов»).</li>
+                <li>Нажмите <b>Начать развёртывание → Управление развёртываниями → Редактировать (карандаш) → Новая версия → Развернуть</b> (ссылка останется прежней).</li>
+              </ol>
+              <textarea id="appsScriptCode" readonly rows="4" class="w-full text-[10px] font-mono bg-slate-900 text-emerald-300 p-2.5 rounded-lg border border-slate-700 leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="database" class="w-4 h-4 text-slate-600"></i>
+              Резервное копирование (CSV / JSON)
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button id="btnExportCSV" type="button" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-3 rounded-xl transition">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Выгрузить расходы (CSV)</span>
+              </button>
+              <button id="btnExportJSON" type="button" class="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs py-2.5 px-3 rounded-xl transition">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Резервная копия (JSON)</span>
+              </button>
+            </div>
+            <label class="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs py-2.5 px-3 rounded-xl cursor-pointer transition">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Загрузить копию (JSON)</span>
+              <input id="inputImportJSON" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+            <h3 class="text-sm font-bold text-slate-800">Настройка месячного лимита</h3>
+            <div class="flex gap-2">
+              <input id="customMonthlyLimitInput" type="number" min="30000" step="1000" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+              <button id="btnSaveCustomLimit" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl">Сохранить</button>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex justify-end">
+              <button id="btnResetAllTrigger" type="button" class="text-xs font-semibold text-rose-600 hover:underline">Сбросить все данные к исходным</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sub-shop" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">Корзина на неделю (~8 500 ₽)</h2>
+              <p id="shopProgressText" class="text-xs text-slate-500">Отмечайте продукты прямо в магазине</p>
+            </div>
+            <button id="btnResetShop" type="button" class="text-xs font-semibold text-emerald-700 hover:underline">Снять отметки</button>
+          </div>
+          <div id="shoppingListContainer" class="space-y-1.5"></div>
+        </div>
+
+        <div id="sub-meals" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Рацион на троих (2 взрослых + дошкольник)</h2>
+            <p class="text-xs text-slate-500">Супы варятся на 2 дня, упор на простую домашнюю еду</p>
+          </div>
+          <div id="mealPlanContainer" class="space-y-2.5"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Mobile Navigation -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-2xl bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 z-40">
+      <div class="grid grid-cols-4 gap-1">
+        <button type="button" data-tab="today" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-emerald-700 bg-emerald-50 font-bold text-[11px] transition">
+          <i data-lucide="calendar-days" class="w-5 h-5 mb-0.5"></i>
+          <span>Сегодня</span>
+        </button>
+        <button type="button" data-tab="expenses" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium text-[11px] transition">
+          <i data-lucide="pie-chart" class="w-5 h-5 mb-0.5"></i>
+          <span>Расходы</span>
+        </button>
+        <button type="button" data-tab="debts" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium text-[11px] transition">
+          <i data-lucide="credit-card" class="w-5 h-5 mb-0.5"></i>
+          <span>Долги</span>
+        </button>
+        <button type="button" data-tab="menu" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium text-[11px] transition">
+          <i data-lucide="cloud" class="w-5 h-5 mb-0.5"></i>
+          <span>Облако / БД</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal: Smart Income Splitter (ЗП / Премия / Отпускные) -->
+  <div id="incomeModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white rounded-2xl w-full max-w-md p-4 sm:p-5 shadow-xl space-y-3.5 my-auto">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Умный распределитель прихода</h3>
+          <p id="incomeModalSub" class="text-xs text-slate-500 mt-0.5">Карта Ozon сейчас: 0 ₽</p>
+        </div>
+        <button id="btnCloseIncomeModal" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Income Type Selector -->
+      <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+        <button type="button" data-inctype="salary" class="inc-type-btn py-2 rounded-lg bg-white text-emerald-800 shadow-xs transition">ЗП / Аванс</button>
+        <button type="button" data-inctype="bonus" class="inc-type-btn py-2 rounded-lg text-slate-600 transition">Премия / Доп.</button>
+        <button type="button" data-inctype="vacation" class="inc-type-btn py-2 rounded-lg text-slate-600 transition">Отпускные</button>
+      </div>
+
+      <p id="incTypeExplain" class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 leading-relaxed">
+        Сначала бронируем деньги на ближайший кредит (например, Озон 26 825 ₽), а остаток пускаем на общую карту и делим до следующей выплаты.
+      </p>
+
+      <!-- Amount + Days to Next Payday -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-700 block mb-1">Пришла сумма (факт), ₽</label>
+          <input id="topupInput" type="number" inputmode="decimal" min="0" placeholder="Например, 68000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-700 block mb-1">Дней до след. норм. ЗП</label>
+          <input id="daysHorizonInput" type="number" min="1" max="60" value="6" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Quick day presets (dynamically updated to next payday) -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] text-slate-400">Горизонт:</span>
+        <button id="btnNextPaydayPreset" type="button" data-days="6" class="day-preset text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg">До след. ЗП</button>
+        <button type="button" data-days="14" class="day-preset text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg">14 дн.</button>
+        <button type="button" data-days="21" class="day-preset text-[11px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-1 rounded-lg">21 дн. (отпуск)</button>
+        <button type="button" data-days="30" class="day-preset text-[11px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-1 rounded-lg">30 дн. (отпуск)</button>
+      </div>
+
+      <!-- Live Split Preview (editable priority funnel) -->
+      <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-emerald-950">Авто-раскладка (воронка):</span>
+          <span id="splitCeilingHint" class="text-[10px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">Норма на жизнь: 0 ₽</span>
+        </div>
+        <div class="space-y-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="splitLoanLabel" class="text-slate-700">1. Бронь кредита:</span>
+            <input id="splitLoanInput" type="number" min="0" value="0" class="w-28 text-right px-2 py-1 rounded-lg border border-emerald-300 bg-white font-bold text-slate-900" />
+          </div>
+          <div id="splitLoanSub" class="text-[10px] text-slate-500">Ближайший платёж по графику</div>
+        </div>
+        <div class="space-y-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="splitExtraLabel" class="text-slate-700">2. Срочные кредитки / досрочка:</span>
+            <input id="splitExtraInput" type="number" min="0" value="0" class="w-28 text-right px-2 py-1 rounded-lg border border-emerald-300 bg-white font-bold text-slate-900" />
+          </div>
+          <div id="splitExtraSub" class="text-[10px] text-slate-500">Весь остаток сверх нормы «на жизнь»</div>
+        </div>
+        <div class="flex items-center justify-between pt-1.5 border-t border-emerald-200 font-bold text-emerald-900">
+          <span>3. На карту Ozon (на жизнь):</span>
+          <span id="splitCardPreview">0 ₽</span>
+        </div>
+        <div class="text-[11px] text-emerald-800">
+          Новый дневной лимит станет: <strong id="splitNewDailyPreview">0 ₽/день</strong>
+        </div>
+      </div>
+
+      <button id="btnConfirmTopup" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
+        Зачислить и разложить по конвертам
+      </button>
+
+      <!-- Manual Exact Card Balance Override -->
+      <div class="pt-2.5 border-t border-slate-100">
+        <label class="text-[11px] font-semibold text-slate-500 block mb-1">Быстрая сверка: задать точный остаток карты вручную (₽)</label>
+        <div class="flex gap-2">
+          <input id="exactBalanceInput" type="number" inputmode="decimal" min="0" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button id="btnSetExactBalance" type="button" class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl">Обновить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Debt Payment -->
+  <div id="debtModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 id="debtModalTitle" class="text-base font-bold text-slate-900">Внести платёж</h3>
+          <p id="debtModalSub" class="text-xs text-slate-500 mt-0.5">Остаток: 0 ₽</p>
+        </div>
+        <button id="btnCloseDebtModal" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-2.5">
+        <div>
+          <label class="text-xs font-semibold text-slate-700 block mb-1">Сумма погашения (₽)</label>
+          <input id="debtPayInput" type="number" inputmode="decimal" min="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button id="btnPayFullDebt" type="button" class="text-xs font-semibold text-emerald-700 hover:underline mt-1">Вставить весь остаток</button>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-700 block mb-1">Откуда списать платёж</label>
+          <select id="debtPaySource" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="btnCancelDebtModal" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Отмена</button>
+        <button id="btnConfirmDebtPay" type="button" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Reset Confirmation -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Сбросить все данные?</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">Баланс карты Ozon вернётся к 5 973,56 ₽, конверты обнулятся, а записанные расходы и оплаты очистятся.</p>
+      <div class="flex gap-2">
+        <button id="btnCancelReset" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Отмена</button>
+        <button id="btnConfirmReset" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 transition-opacity duration-200 max-w-[90vw] text-center">
+    Сохранено
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'family_budget_scenario_a_v4';
+      const DEVICE_PREFS_KEY = 'family_budget_device_prefs_v1';
+      const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyIdJ-fwL5XsV_ZhUjf1pw70pQx1qnbpKv1aBtH593OzC2gOtd_CB6aOm-pQKqPQWgL9Q/exec';
+
+      const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+      const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+      const MONTHS_SHORT = ['янв.', 'фев.', 'мар.', 'апр.', 'май', 'июн.', 'июл.', 'авг.', 'сен.', 'окт.', 'ноя.', 'дек.'];
+      const PAYDAY_DAYS = [5, 14, 20, 28];
+
+      const APPS_SCRIPT_TEMPLATE = `function doGet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('_APP_DB') || ss.insertSheet('_APP_DB');
+  var raw = sh.getRange('A1').getValue();
+  return ContentService.createTextOutput(raw || '{}')
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss.getSheetByName('_APP_DB') || ss.insertSheet('_APP_DB');
+    var incoming = JSON.parse(e.postData.contents || '{}');
+    var rawExisting = sh.getRange('A1').getValue();
+    var existing = null;
+    try { existing = rawExisting ? JSON.parse(rawExisting) : null; } catch (err) {}
+
+    var finalData = mergeServerState_(existing, incoming);
+    sh.getRange('A1').setValue(JSON.stringify(finalData));
+    sh.getRange('A2').setValue(new Date());
+
+    // 1) Полная синхронизация листа "Учёт расходов" строго в столбцы B:F (без сдвига и дублей)
+    syncExpensesSheet_(ss, finalData.expenses || []);
+    // 2) Полная синхронизация листа "Доходы и Конверты" (B10:G и I10, формулы в H не трогаем)
+    syncIncomesSheet_(ss, finalData.incomes || []);
+    // 3) Синхронизация внесённых оплат на лист "Кредиты и долги" (F5:F14)
+    syncDebtsSheet_(ss, finalData.debts || []);
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, state: finalData }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function parseItemDate_(item) {
+  if (item && item.dateKey && String(item.dateKey).length >= 10) {
+    var p = String(item.dateKey).slice(0, 10).split('-').map(Number);
+    if (p.length === 3 && !isNaN(p[0]) && !isNaN(p[1]) && !isNaN(p[2])) {
+      return new Date(p[0], p[1] - 1, p[2]);
+    }
+  }
+  return new Date(2026, 11, Number(item && item.day) || 8);
+}
+
+function mapCategoryToSheet_(catId, fallbackName) {
+  var map = {
+    food: 'Питание',
+    house: 'Времянка и хозтовары',
+    utils: 'Коммуналка и сад',
+    auto: 'Авто',
+    clothes: 'Одежда и обувь',
+    chem: 'Бытовая химия и аптека',
+    other: 'Прочее'
+  };
+  return map[catId] || fallbackName || 'Прочее';
+}
+
+function syncExpensesSheet_(ss, expenses) {
+  try {
+    var expSheet = ss.getSheetByName('Учёт расходов');
+    if (!expSheet) return;
+    var maxClear = Math.max(expSheet.getLastRow(), 20);
+    if (maxClear >= 5) {
+      expSheet.getRange(5, 1, maxClear - 4, 6).clearContent();
+    }
+    if (!Array.isArray(expenses) || expenses.length === 0) return;
+    var rows = expenses.map(function(item) {
+      return [
+        parseItemDate_(item),
+        item.who || '',
+        mapCategoryToSheet_(item.cat, item.catName),
+        item.note || '',
+        Number(item.amount) || 0
+      ];
+    });
+    expSheet.getRange(5, 2, rows.length, 5).setValues(rows);
+  } catch (err) {}
+}
+
+function syncIncomesSheet_(ss, incomes) {
+  try {
+    var incSheet = ss.getSheetByName('Доходы и Конверты');
+    if (!incSheet) return;
+    var clearRows = 100;
+    incSheet.getRange(10, 2, clearRows, 6).clearContent();
+    incSheet.getRange(10, 9, clearRows, 1).clearContent();
+    if (!Array.isArray(incomes) || incomes.length === 0) return;
+    var typeNames = { salary: 'ЗП / Аванс', bonus: 'Премия / Доп.', vacation: 'Отпускные' };
+    var slice = incomes.slice(0, clearRows);
+    var leftRows = slice.map(function(inc) {
+      return [
+        parseItemDate_(inc),
+        'Семья',
+        typeNames[inc.type] || 'Приход',
+        Number(inc.amount) || 0,
+        Number(inc.toLoan) || 0,
+        Number(inc.toExtra) || 0
+      ];
+    });
+    var noteRows = slice.map(function(inc) {
+      return ['Из приложения (' + (typeNames[inc.type] || 'Приход') + ')'];
+    });
+    incSheet.getRange(10, 2, leftRows.length, 6).setValues(leftRows);
+    incSheet.getRange(10, 9, noteRows.length, 1).setValues(noteRows);
+  } catch (err) {}
+}
+
+function syncDebtsSheet_(ss, debts) {
+  try {
+    var debtSheet = ss.getSheetByName('Кредиты и долги');
+    if (!debtSheet || !Array.isArray(debts)) return;
+    var rowMap = {
+      gpb_cc: 5, tax: 6, dev: 7, tbank_jan: 8, wife_cc: 9,
+      tbank_may: 10, gpb_loan: 11, ozon_loan: 12, alfa_loan: 13, sber_mort: 14
+    };
+    debts.forEach(function(d) {
+      var r = rowMap[d && d.id];
+      if (r) debtSheet.getRange(r, 6).setValue(Number(d.paid) || 0);
+    });
+  } catch (err) {}
+}
+
+function mergeServerState_(existing, incoming) {
+  if (!existing || typeof existing.cardBalance !== 'number') return incoming;
+  if ((incoming.resetTs || 0) > (existing.resetTs || 0)) return incoming;
+  if ((existing.resetTs || 0) > (incoming.resetTs || 0)) return existing;
+
+  var delExp = {};
+  (existing.deletedExpenseIds || []).concat(incoming.deletedExpenseIds || []).forEach(function(id) { delExp[id] = true; });
+  var delInc = {};
+  (existing.deletedIncomeIds || []).concat(incoming.deletedIncomeIds || []).forEach(function(id) { delInc[id] = true; });
+
+  var exMap = {};
+  (existing.expenses || []).forEach(function(x) { if (x && x.id) exMap[x.id] = x; });
+  var mergedExpMap = {};
+  (existing.expenses || []).concat(incoming.expenses || []).forEach(function(x) {
+    if (x && x.id && !delExp[x.id]) mergedExpMap[x.id] = x;
+  });
+  var mergedExpenses = Object.keys(mergedExpMap).map(function(k) { return mergedExpMap[k]; })
+    .sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+
+  var inMap = {};
+  (existing.incomes || []).forEach(function(x) { if (x && x.id) inMap[x.id] = x; });
+  var mergedIncMap = {};
+  (existing.incomes || []).concat(incoming.incomes || []).forEach(function(x) {
+    if (x && x.id && !delInc[x.id]) mergedIncMap[x.id] = x;
+  });
+  var mergedIncomes = Object.keys(mergedIncMap).map(function(k) { return mergedIncMap[k]; })
+    .sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+
+  var cardBalance = existing.cardBalance;
+  var loanReserve = existing.loanReserve || 0;
+  var extraReserve = existing.extraReserve || 0;
+  var exOverride = existing.balanceOverrideTs || 0;
+  var inOverride = incoming.balanceOverrideTs || 0;
+
+  if (inOverride > exOverride) {
+    cardBalance = incoming.cardBalance;
+    (existing.expenses || []).forEach(function(x) {
+      if (x && x.id && !delExp[x.id] && (x.ts || 0) > inOverride && !(incoming.expenses || []).some(function(y) { return y.id === x.id; })) {
+        cardBalance -= (Number(x.amount) || 0);
+      }
+    });
+  } else {
+    mergedExpenses.forEach(function(x) {
+      if (!exMap[x.id] && (x.ts || 0) >= exOverride) cardBalance -= (Number(x.amount) || 0);
+    });
+    (existing.expenses || []).forEach(function(x) {
+      if (x && x.id && delExp[x.id]) cardBalance += (Number(x.amount) || 0);
+    });
+    mergedIncomes.forEach(function(x) {
+      if (!inMap[x.id]) {
+        cardBalance += (Number(x.toCard) || 0);
+        loanReserve += (Number(x.toLoan) || 0);
+        extraReserve += (Number(x.toExtra) || 0);
+      }
+    });
+  }
+
+  var res = Object.assign({}, existing, incoming);
+  res.cardBalance = Math.round(cardBalance * 100) / 100;
+  res.loanReserve = Math.round(loanReserve * 100) / 100;
+  res.extraReserve = Math.round(extraReserve * 100) / 100;
+  res.balanceOverrideTs = Math.max(exOverride, inOverride);
+  res.expenses = mergedExpenses;
+  res.incomes = mergedIncomes;
+  res.deletedExpenseIds = Object.keys(delExp);
+  res.deletedIncomeIds = Object.keys(delInc);
+  return res;
+}`;
+
+      const CATEGORIES = [
+        { id: 'food', name: 'Питание', sheetName: 'Питание', icon: 'utensils', planBridge: 35000, planBase: 35000, color: 'bg-emerald-500' },
+        { id: 'house', name: 'Времянка и хоз.', sheetName: 'Времянка и хозтовары', icon: 'hammer', planBridge: 8000, planBase: 15000, color: 'bg-amber-500' },
+        { id: 'utils', name: 'Коммуналка и сад', sheetName: 'Коммуналка и сад', icon: 'home', planBridge: 12000, planBase: 12000, color: 'bg-sky-500' },
+        { id: 'auto', name: 'Авто (Focus)', sheetName: 'Авто', icon: 'car', planBridge: 11000, planBase: 11000, color: 'bg-indigo-500' },
+        { id: 'clothes', name: 'Одежда и обувь', sheetName: 'Одежда и обувь', icon: 'shirt', planBridge: 9000, planBase: 9000, color: 'bg-purple-500' },
+        { id: 'chem', name: 'Химия и аптека', sheetName: 'Бытовая химия и аптека', icon: 'heart-pulse', planBridge: 8000, planBase: 8000, color: 'bg-rose-500' },
+        { id: 'other', name: 'Прочее', sheetName: 'Прочее', icon: 'shopping-bag', planBridge: 5000, planBase: 5000, color: 'bg-slate-500' }
+      ];
+
+      const DEFAULT_DEBTS = [
+        { id: 'gpb_cc', name: 'КК Газпромбанк', type: 'Срочно', initial: 9000, paid: 0, monthly: 0, due: 'До 21 дек. 2026', rate: 'Грейс', priority: 1, isMortgage: false },
+        { id: 'tax', name: 'Транспортный налог', type: 'Срочно', initial: 7500, paid: 0, monthly: 0, due: 'До 31 дек. 2026', rate: 'Пени', priority: 1, isMortgage: false },
+        { id: 'tbank_jan', name: 'КК Т-Банк (1-й транш)', type: 'Срочно', initial: 44330, paid: 0, monthly: 0, due: 'До 20 янв. 2027', rate: 'Грейс', priority: 1, isMortgage: false },
+        { id: 'dev', name: 'Долг застройщику', type: 'С продажи Volvo', initial: 27000, paid: 0, monthly: 0, due: 'Перенос на фев. 2027', rate: '0%', priority: 2, isMortgage: false },
+        { id: 'wife_cc', name: 'КК Супруги', type: 'С продажи Volvo', initial: 55000, paid: 0, monthly: 0, due: 'До 7 мая 2027', rate: 'Грейс', priority: 2, isMortgage: false },
+        { id: 'tbank_may', name: 'КК Т-Банк (остаток)', type: 'Кредитка', initial: 168238, paid: 0, monthly: 0, due: 'До 26 мая 2027', rate: 'Грейс', priority: 2, isMortgage: false },
+        { id: 'gpb_loan', name: 'Газпромбанк (кредит)', type: 'Лавина №1', initial: 231317, paid: 0, monthly: 9017, due: '5-е число (до 2030)', rate: '~33,7%', priority: 3, isMortgage: false },
+        { id: 'ozon_loan', name: 'Озон Банк (кредит)', type: 'Лавина №2', initial: 777117, paid: 0, monthly: 26825, due: '13-е число (до 2031)', rate: '~31,4%', priority: 4, isMortgage: false },
+        { id: 'alfa_loan', name: 'Альфа-Банк (кредит)', type: 'Лавина №3', initial: 1063211, paid: 0, monthly: 33000, due: '24-е число (до 2031)', rate: '~25,6%', priority: 5, isMortgage: false },
+        { id: 'sber_mort', name: 'Сбербанк (ипотека)', type: 'Не гасить досрочно', initial: 4464833, paid: 0, monthly: 26866, due: '28-е число (до 2056)', rate: '~5,9%', priority: 6, isMortgage: true }
+      ];
+
+      const DEFAULT_SHOPPING = [
+        { id: 's1', name: 'Курица (2 тушки или голени/филе, ~3 кг)', price: 1100, done: false, doneUpdatedAt: 0 },
+        { id: 's2', name: 'Фарш / свинина для супа и котлет (~1,5 кг)', price: 850, done: false, doneUpdatedAt: 0 },
+        { id: 's3', name: 'Рыба замороженная (минтай/горбуша, ~1 кг)', price: 450, done: false, doneUpdatedAt: 0 },
+        { id: 's4', name: 'Молоко 4л, кефир 2л, творог 800г, сметана, сыр, масло', price: 1650, done: false, doneUpdatedAt: 0 },
+        { id: 's5', name: 'Яйца (2 десятка)', price: 280, done: false, doneUpdatedAt: 0 },
+        { id: 's6', name: 'Крупы и макароны (гречка, рис, овсянка, горох)', price: 550, done: false, doneUpdatedAt: 0 },
+        { id: 's7', name: 'Овощи (картофель 4кг, капуста 2кг, морковь, лук, свёкла, огурцы)', price: 950, done: false, doneUpdatedAt: 0 },
+        { id: 's8', name: 'Фрукты семье и ребёнку (яблоки 2кг, бананы 1,5кг)', price: 750, done: false, doneUpdatedAt: 0 },
+        { id: 's9', name: 'Хлеб, батон, мука, масло раст., чай, сахар, томат. паста', price: 920, done: false, doneUpdatedAt: 0 },
+        { id: 's10', name: 'Перекусы дошкольнику (печенье, сушки, творожки)', price: 500, done: false, doneUpdatedAt: 0 },
+        { id: 's11', name: 'Резерв на мелочи', price: 500, done: false, doneUpdatedAt: 0 }
+      ];
+
+      const MEAL_PLAN = [
+        { day: 'Понедельник', b: 'Овсянка с яблоком и маслом', l: 'Куриный суп с лапшой', d: 'Гречка с тушёной курицей и салатом из капусты' },
+        { day: 'Вторник', b: 'Омлет с сыром и хлебом', l: 'Куриный суп с лапшой (день 2)', d: 'Макароны по-флотски с огурцом' },
+        { day: 'Среда', b: 'Творожная запеканка со сметаной', l: 'Борщ на свиной/куриной кости', d: 'Запечённый картофель с рыбой и морковью' },
+        { day: 'Четверг', b: 'Рисовая молочная каша', l: 'Борщ (день 2)', d: 'Плов с курицей и овощной салат' },
+        { day: 'Пятница', b: 'Яйца, бутерброды с сыром', l: 'Гороховый суп или рассольник', d: 'Тушёная капуста с тефтелями' },
+        { day: 'Суббота', b: 'Сырники или блины', l: 'Гороховый суп (день 2)', d: 'Картофельное пюре с котлетами и винегрет' },
+        { day: 'Воскресенье', b: 'Пшённая/манная каша с вареньем', l: 'Щи со свежей капустой', d: 'Запечённые куриные голени с рисом' }
+      ];
+
+      // --- Date & Calendar Helpers (Live Clock) ---
+      function getTodayInfo(customDate) {
+        const now = customDate ? new Date(customDate) : new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const day = now.getDate();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const mm = String(month + 1).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        return {
+          year,
+          month,
+          day,
+          daysInMonth,
+          monthKey: `${year}-${mm}`,
+          dateKey: `${year}-${mm}-${dd}`,
+          dateStr: `${dd}.${mm}.${year}`,
+          monthGen: MONTHS_GEN[month],
+          monthNom: MONTHS_NOM[month],
+          monthShort: MONTHS_SHORT[month],
+          label: `${day} ${MONTHS_GEN[month]}`
+        };
+      }
+
+      function parseDateKeyUTC(key) {
+        if (!key || typeof key !== 'string') return null;
+        const parts = key.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function diffCalendarDays(fromKey, toKey) {
+        const a = parseDateKeyUTC(fromKey);
+        const b = parseDateKeyUTC(toKey);
+        if (a === null || b === null) return null;
+        return Math.round((b - a) / 86400000);
+      }
+
+      function addCalendarDays(dateKey, deltaDays) {
+        const ms = parseDateKeyUTC(dateKey);
+        if (ms === null) return null;
+        const d = new Date(ms + deltaDays * 86400000);
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getNextPaydayInfo(today) {
+        for (let i = 0; i < PAYDAY_DAYS.length; i++) {
+          const pd = PAYDAY_DAYS[i];
+          if (pd > today.day) {
+            return {
+              days: pd - today.day,
+              targetDateKey: `${today.year}-${String(today.month + 1).padStart(2, '0')}-${String(pd).padStart(2, '0')}`,
+              label: `${pd - today.day} дн. (до ${pd} ${today.monthShort})`
+            };
+          }
+        }
+        const nextMonthDate = new Date(today.year, today.month + 1, PAYDAY_DAYS[0]);
+        const nextInfo = getTodayInfo(nextMonthDate);
+        const diff = Math.max(1, diffCalendarDays(today.dateKey, nextInfo.dateKey) || 7);
+        return {
+          days: diff,
+          targetDateKey: nextInfo.dateKey,
+          label: `${diff} дн. (до ${PAYDAY_DAYS[0]} ${nextInfo.monthShort})`
+        };
+      }
+
+      function getItemMonthKey(item) {
+        if (item && item.monthKey) return item.monthKey;
+        if (item && item.dateKey && item.dateKey.length >= 7) return item.dateKey.slice(0, 7);
+        if (item && item.ts) {
+          const d = new Date(item.ts);
+          if (!isNaN(d.getTime())) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          }
+        }
+        return '2026-12';
+      }
+
+      function formatItemMonthLabel(item, shortForm) {
+        const mk = getItemMonthKey(item);
+        const mIdx = Math.max(0, Math.min(11, Number(mk.split('-')[1]) - 1));
+        return shortForm ? MONTHS_SHORT[mIdx] : MONTHS_GEN[mIdx];
+      }
+
+      function formatItemDateDot(item) {
+        if (item && item.dateStr) return item.dateStr;
+        const mk = getItemMonthKey(item);
+        const parts = mk.split('-');
+        return `${String(item.day || 1).padStart(2, '0')}.${parts[1] || '12'}.${parts[0] || '2026'}`;
+      }
+
+      function escHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getDaysLeftInHorizon() {
+        const today = getTodayInfo();
+        if (state.horizonEndDate) {
+          const diff = diffCalendarDays(today.dateKey, state.horizonEndDate);
+          if (diff !== null) return Math.max(1, diff);
+        }
+        // Backwards compatibility for initial Dec 2026 state (horizonEndDate = 2026-12-14)
+        if (today.monthKey === '2026-12' && today.day <= 14 && (state.daysHorizon === 6 || !state.horizonEndDate)) {
+          const diffDec14 = diffCalendarDays(today.dateKey, '2026-12-14');
+          if (diffDec14 !== null) return Math.max(1, diffDec14);
+        }
+        return Math.max(1, Number(state.daysHorizon) || 1);
+      }
+
+      // --- Device-local Preferences (NOT overwritten by cloud) ---
+      function loadDevicePrefs() {
+        const today = getTodayInfo();
+        const defaults = {
+          selectedWho: 'Муж',
+          selectedCat: 'food',
+          selectedDay: today.day,
+          lastActiveDate: today.dateKey,
+          syncUrl: DEFAULT_SYNC_URL
+        };
+        try {
+          const raw = localStorage.getItem(DEVICE_PREFS_KEY);
+          if (!raw) return defaults;
+          return Object.assign(defaults, JSON.parse(raw));
+        } catch (e) {
+          return defaults;
+        }
+      }
+
+      function saveDevicePrefs() {
+        try {
+          localStorage.setItem(DEVICE_PREFS_KEY, JSON.stringify(devicePrefs));
+        } catch (e) {}
+      }
+
+      function createDefaultState() {
+        const today = getTodayInfo();
+        const nextPd = getNextPaydayInfo(today);
+        return {
+          basis: 'card',
+          cardBalance: 5973.56,
+          loanReserve: 0,
+          extraReserve: 0,
+          daysHorizon: nextPd.days,
+          horizonEndDate: nextPd.targetDateKey,
+          vacationMode: false,
+          mode: 'bridge',
+          customLimit: 88000,
+          syncUrl: DEFAULT_SYNC_URL,
+          lastSyncAt: null,
+          settingsUpdatedAt: 0,
+          balanceOverrideTs: 0,
+          resetTs: 0,
+          deletedExpenseIds: [],
+          deletedIncomeIds: [],
+          incomes: [],
+          expenses: [],
+          debts: JSON.parse(JSON.stringify(DEFAULT_DEBTS)),
+          shopping: JSON.parse(JSON.stringify(DEFAULT_SHOPPING))
+        };
+      }
+
+      function normalizeState(rawObj) {
+        const base = createDefaultState();
+        const merged = Object.assign(base, rawObj || {});
+        if (!Array.isArray(merged.expenses)) merged.expenses = [];
+        if (!Array.isArray(merged.incomes)) merged.incomes = [];
+        if (!Array.isArray(merged.deletedExpenseIds)) merged.deletedExpenseIds = [];
+        if (!Array.isArray(merged.deletedIncomeIds)) merged.deletedIncomeIds = [];
+        if (!Array.isArray(merged.debts) || merged.debts.length === 0) {
+          merged.debts = JSON.parse(JSON.stringify(DEFAULT_DEBTS));
+        }
+        if (!Array.isArray(merged.shopping) || merged.shopping.length === 0) {
+          merged.shopping = JSON.parse(JSON.stringify(DEFAULT_SHOPPING));
+        }
+        // Migrate legacy state without horizonEndDate
+        if (!rawObj || !rawObj.horizonEndDate) {
+          const today = getTodayInfo();
+          if (today.monthKey === '2026-12' && today.day <= 14 && (merged.daysHorizon === 6 || !merged.daysHorizon)) {
+            merged.horizonEndDate = '2026-12-14';
+          }
+        }
+        return merged;
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          return normalizeState(JSON.parse(raw));
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      let devicePrefs = loadDevicePrefs();
+      let state = loadState();
+      // Preserve syncUrl between legacy state and devicePrefs
+      if (state.syncUrl && state.syncUrl.startsWith('https://script.google.com/')) {
+        devicePrefs.syncUrl = state.syncUrl;
+      } else if (devicePrefs.syncUrl) {
+        state.syncUrl = devicePrefs.syncUrl;
+      }
+
+      // Migrate legacy selectedWho once if devicePrefs was freshly created
+      try {
+        if (!localStorage.getItem(DEVICE_PREFS_KEY) && state.selectedWho) {
+          devicePrefs.selectedWho = state.selectedWho;
+        }
+      } catch (e) {}
+
+      let lastKnownDateKey = getTodayInfo().dateKey;
+      // Auto-switch selectedDay to today if a new calendar day started since last visit
+      if (devicePrefs.lastActiveDate !== lastKnownDateKey) {
+        devicePrefs.selectedDay = getTodayInfo().day;
+        devicePrefs.lastActiveDate = lastKnownDateKey;
+        saveDevicePrefs();
+      } else {
+        const maxDay = getTodayInfo().daysInMonth;
+        if (!devicePrefs.selectedDay || devicePrefs.selectedDay < 1 || devicePrefs.selectedDay > maxDay) {
+          devicePrefs.selectedDay = getTodayInfo().day;
+        }
+      }
+
+      let activeTab = 'today';
+      let activeMenuSub = 'sync';
+      let modalDebtId = null;
+      let currentIncType = 'salary';
+      let syncInFlight = false;
+      let pendingPush = false;
+      let pendingPushSilent = true;
+
+      function saveLocalState() {
+        try {
+          state.syncUrl = devicePrefs.syncUrl;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function saveState(pushToCloud) {
+        saveLocalState();
+        if (pushToCloud && devicePrefs.syncUrl) {
+          scheduleCloudSync(true, true);
+        }
+      }
+
+      // --- Smart 2-Way Merge Engine (Prevents Overwriting Concurrent Edits) ---
+      function mergeStates(local, remote) {
+        if (!remote || typeof remote !== 'object' || typeof remote.cardBalance !== 'number') {
+          return normalizeState(local);
+        }
+        const loc = normalizeState(local);
+        const rem = normalizeState(remote);
+
+        // Handle explicit reset precedence
+        if ((loc.resetTs || 0) > (rem.resetTs || 0)) {
+          return loc;
+        }
+        if ((rem.resetTs || 0) > (loc.resetTs || 0)) {
+          return Object.assign(rem, { syncUrl: devicePrefs.syncUrl });
+        }
+
+        // Union tombstones
+        const delExpSet = new Set([...(rem.deletedExpenseIds || []), ...(loc.deletedExpenseIds || [])]);
+        const delIncSet = new Set([...(rem.deletedIncomeIds || []), ...(loc.deletedIncomeIds || [])]);
+
+        const remExpMap = new Map();
+        (rem.expenses || []).forEach(e => { if (e && e.id) remExpMap.set(e.id, e); });
+        const locExpMap = new Map();
+        (loc.expenses || []).forEach(e => { if (e && e.id) locExpMap.set(e.id, e); });
+
+        // Merge expenses by ID (excluding tombstones)
+        const mergedExpMap = new Map();
+        (rem.expenses || []).forEach(e => { if (e && e.id && !delExpSet.has(e.id)) mergedExpMap.set(e.id, e); });
+        (loc.expenses || []).forEach(e => { if (e && e.id && !delExpSet.has(e.id)) mergedExpMap.set(e.id, e); });
+        const mergedExpenses = Array.from(mergedExpMap.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+        // Merge incomes by ID (excluding tombstones)
+        const remIncMap = new Map();
+        (rem.incomes || []).forEach(i => { if (i && i.id) remIncMap.set(i.id, i); });
+        const locIncMap = new Map();
+        (loc.incomes || []).forEach(i => { if (i && i.id) locIncMap.set(i.id, i); });
+
+        const mergedIncMap = new Map();
+        (rem.incomes || []).forEach(i => { if (i && i.id && !delIncSet.has(i.id)) mergedIncMap.set(i.id, i); });
+        (loc.incomes || []).forEach(i => { if (i && i.id && !delIncSet.has(i.id)) mergedIncMap.set(i.id, i); });
+        const mergedIncomes = Array.from(mergedIncMap.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+        // Reconcile cardBalance & reserves without losing either spouse's deltas
+        const locOverrideTs = Number(loc.balanceOverrideTs) || 0;
+        const remOverrideTs = Number(rem.balanceOverrideTs) || 0;
+        let cardBalance = rem.cardBalance;
+        let loanReserve = Number(rem.loanReserve) || 0;
+        let extraReserve = Number(rem.extraReserve) || 0;
+
+        if (locOverrideTs > remOverrideTs) {
+          // This device manually set exact balance more recently than cloud
+          cardBalance = loc.cardBalance;
+          loanReserve = Number(loc.loanReserve) || 0;
+          extraReserve = Number(loc.extraReserve) || 0;
+          // Apply remote expenses/incomes created AFTER the manual override
+          mergedExpenses.forEach(e => {
+            if (!locExpMap.has(e.id) && (e.ts || 0) > locOverrideTs) {
+              cardBalance -= (Number(e.amount) || 0);
+            }
+          });
+          mergedIncomes.forEach(inc => {
+            if (!locIncMap.has(inc.id) && (inc.ts || 0) > locOverrideTs) {
+              cardBalance += (Number(inc.toCard) || 0);
+              loanReserve += (Number(inc.toLoan) || 0);
+              extraReserve += (Number(inc.toExtra) || 0);
+            }
+          });
+        } else {
+          // Cloud is baseline; apply local-only additions and local-only deletions
+          mergedExpenses.forEach(e => {
+            if (!remExpMap.has(e.id) && (e.ts || 0) >= remOverrideTs) {
+              cardBalance -= (Number(e.amount) || 0);
+            }
+          });
+          (rem.expenses || []).forEach(e => {
+            if (e && e.id && delExpSet.has(e.id) && !(rem.deletedExpenseIds || []).includes(e.id)) {
+              cardBalance += (Number(e.amount) || 0);
+            }
+          });
+          mergedIncomes.forEach(inc => {
+            if (!remIncMap.has(inc.id)) {
+              cardBalance += (Number(inc.toCard) || 0);
+              loanReserve += (Number(inc.toLoan) || 0);
+              extraReserve += (Number(inc.toExtra) || 0);
+            }
+          });
+        }
+
+        // Merge debts (take highest paid per debt)
+        const remDebtMap = new Map((rem.debts || []).map(d => [d.id, d]));
+        const locDebtMap = new Map((loc.debts || []).map(d => [d.id, d]));
+        const mergedDebts = DEFAULT_DEBTS.map(def => {
+          const rd = remDebtMap.get(def.id) || def;
+          const ld = locDebtMap.get(def.id) || def;
+          const maxPaid = Math.max(Number(rd.paid) || 0, Number(ld.paid) || 0);
+          return Object.assign({}, def, rd, { paid: maxPaid });
+        });
+
+        // Merge shopping checkboxes by latest timestamp
+        const remShopMap = new Map((rem.shopping || []).map(s => [s.id, s]));
+        const locShopMap = new Map((loc.shopping || []).map(s => [s.id, s]));
+        const mergedShopping = DEFAULT_SHOPPING.map(def => {
+          const rs = remShopMap.get(def.id) || def;
+          const ls = locShopMap.get(def.id) || def;
+          const pick = (Number(ls.doneUpdatedAt) || 0) >= (Number(rs.doneUpdatedAt) || 0) ? ls : rs;
+          return Object.assign({}, def, pick);
+        });
+
+        // Merge settings by newest settingsUpdatedAt
+        const useLocalSettings = (Number(loc.settingsUpdatedAt) || 0) >= (Number(rem.settingsUpdatedAt) || 0);
+        const settingsSrc = useLocalSettings ? loc : rem;
+
+        return {
+          basis: settingsSrc.basis || 'card',
+          cardBalance: Math.round(cardBalance * 100) / 100,
+          loanReserve: Math.round(loanReserve * 100) / 100,
+          extraReserve: Math.round(extraReserve * 100) / 100,
+          daysHorizon: settingsSrc.daysHorizon || 6,
+          horizonEndDate: settingsSrc.horizonEndDate || rem.horizonEndDate || loc.horizonEndDate,
+          vacationMode: Boolean(settingsSrc.vacationMode),
+          mode: settingsSrc.mode || 'bridge',
+          customLimit: settingsSrc.customLimit || 88000,
+          syncUrl: devicePrefs.syncUrl,
+          lastSyncAt: loc.lastSyncAt || rem.lastSyncAt,
+          settingsUpdatedAt: Math.max(Number(loc.settingsUpdatedAt) || 0, Number(rem.settingsUpdatedAt) || 0),
+          balanceOverrideTs: Math.max(locOverrideTs, remOverrideTs),
+          resetTs: Math.max(Number(loc.resetTs) || 0, Number(rem.resetTs) || 0),
+          deletedExpenseIds: Array.from(delExpSet),
+          deletedIncomeIds: Array.from(delIncSet),
+          incomes: mergedIncomes,
+          expenses: mergedExpenses,
+          debts: mergedDebts,
+          shopping: mergedShopping
+        };
+      }
+
+      // --- Cloud Sync Queue (Always Pull -> Merge -> Push) ---
+      function setSyncSpinning(spinning) {
+        const icon = document.getElementById('headerSyncIcon');
+        if (icon) icon.classList.toggle('animate-spin-slow', spinning);
+      }
+
+      async function scheduleCloudSync(shouldPush, silent) {
+        const url = devicePrefs.syncUrl;
+        if (!url || !url.startsWith('https://')) {
+          if (!silent) showToast('Сначала вставьте ссылку https://script.google.com/...');
+          return;
+        }
+        if (syncInFlight) {
+          if (shouldPush) pendingPush = true;
+          if (!silent) pendingPushSilent = false;
+          return;
+        }
+
+        syncInFlight = true;
+        setSyncSpinning(true);
+        const badge = document.getElementById('syncStatusBadge');
+        badge.textContent = shouldPush ? 'Синхронизация...' : 'Загрузка...';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+
+        try {
+          // Step 1: Always pull fresh remote state first (with cache-busting query param)
+          const getUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+          let remote = null;
+          try {
+            const getRes = await fetch(getUrl, { cache: 'no-store' });
+            if (getRes.ok) {
+              const parsed = await getRes.json();
+              if (parsed && typeof parsed === 'object' && typeof parsed.cardBalance === 'number') {
+                remote = parsed;
+              }
+            }
+          } catch (e) {
+            if (!shouldPush) throw e;
+          }
+
+          // Step 2: Merge local + remote cleanly
+          if (remote) {
+            state = mergeStates(state, remote);
+          }
+
+          // Step 3: Push merged result if requested OR if remote was empty
+          if (shouldPush || !remote) {
+            const postRes = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(state)
+            });
+            if (!postRes.ok) throw new Error('HTTP ' + postRes.status);
+            // If updated Apps Script returns merged server state, adopt it
+            try {
+              const postJson = await postRes.json();
+              if (postJson && postJson.state && typeof postJson.state.cardBalance === 'number') {
+                state = mergeStates(state, postJson.state);
+              }
+            } catch (e) {}
+          }
+
+          state.lastSyncAt = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+          saveLocalState();
+          renderAll();
+          updateSyncIndicators(true);
+          if (!silent) {
+            showToast(shouldPush ? 'Синхронизировано с Google Таблицей' : 'Данные обновлены с облака');
+          }
+        } catch (err) {
+          badge.textContent = 'Ошибка сети';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
+          if (!silent) showToast('Не удалось подключиться — проверьте ссылку скрипта');
+        } finally {
+          syncInFlight = false;
+          setSyncSpinning(false);
+          if (pendingPush) {
+            const nextSilent = pendingPushSilent;
+            pendingPush = false;
+            pendingPushSilent = true;
+            scheduleCloudSync(true, nextSilent);
+          }
+        }
+      }
+
+      // --- Day Rollover Watcher ---
+      function checkDayRollover(notifyIfChanged) {
+        const today = getTodayInfo();
+        if (today.dateKey !== lastKnownDateKey) {
+          lastKnownDateKey = today.dateKey;
+          devicePrefs.selectedDay = today.day;
+          devicePrefs.lastActiveDate = today.dateKey;
+          saveDevicePrefs();
+          state.daysHorizon = getDaysLeftInHorizon();
+          saveLocalState();
+          renderAll();
+          if (notifyIfChanged) {
+            showToast('Новый день: ' + today.label);
+          }
+          return true;
+        }
+        return false;
+      }
+
+      // --- Formatting & Calculations ---
+      function fmt(n) {
+        const val = Math.round(Number(n) || 0);
+        return val.toLocaleString('ru-RU') + ' ₽';
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('opacity-0'), 2400);
+      }
+
+      function getMonthlyLimit() {
+        if (state.mode === 'bridge') return 88000;
+        if (state.mode === 'base') return 95000;
+        return Math.max(10000, Number(state.customLimit) || 88000);
+      }
+
+      const CREDIT_SCHEDULE = [
+        { id: 'gpb_loan', day: 5, name: 'Газпромбанк', amount: 9017 },
+        { id: 'ozon_loan', day: 13, name: 'Озон Банк', amount: 26825 },
+        { id: 'alfa_loan', day: 24, name: 'Альфа-Банк', amount: 33000 },
+        { id: 'sber_mort', day: 28, name: 'Ипотека Сбер', amount: 26866 }
+      ];
+
+      function getNextCreditPaymentInfo(customToday) {
+        const today = customToday || getTodayInfo();
+        const activeSchedule = CREDIT_SCHEDULE.filter(item => {
+          const d = state.debts.find(x => x.id === item.id);
+          return !d || (d.initial - d.paid) > 0;
+        });
+        const list = activeSchedule.length > 0 ? activeSchedule : CREDIT_SCHEDULE;
+        let next = list.find(item => item.day >= today.day);
+        let nextMonth = false;
+        if (!next) {
+          next = list[0];
+          nextMonth = true;
+        }
+        const reserved = Math.max(0, Number(state.loanReserve) || 0);
+        const needed = Math.max(0, next.amount - reserved);
+        return {
+          id: next.id,
+          name: next.name,
+          day: next.day,
+          amount: next.amount,
+          reserved: reserved,
+          needed: needed,
+          nextMonth: nextMonth
+        };
+      }
+
+      function getNextUrgentGoal() {
+        // Priority 1: urgent credit cards / taxes / grace deadlines (monthly === 0, not mortgage)
+        const urgentList = state.debts
+          .filter(d => !d.isMortgage && d.monthly === 0 && (d.initial - d.paid) > 0)
+          .sort((a, b) => (a.priority || 9) - (b.priority || 9));
+        let target = urgentList[0];
+        let isUrgentCard = true;
+        if (!target) {
+          // Priority 2: avalanche loans (highest interest rate first)
+          const loans = state.debts
+            .filter(d => !d.isMortgage && (d.initial - d.paid) > 0)
+            .sort((a, b) => (a.priority || 9) - (b.priority || 9));
+          target = loans[0] || null;
+          isUrgentCard = false;
+        }
+        if (!target) {
+          return { doneAll: true, name: 'Все долги без ипотеки закрыты!', rem: 0, saved: Math.max(0, state.extraReserve || 0), stillNeeded: 0, pct: 100, due: '', isUrgentCard: false };
+        }
+        const rem = Math.max(0, target.initial - target.paid);
+        const saved = Math.max(0, Number(state.extraReserve) || 0);
+        const covered = Math.min(rem, saved);
+        const stillNeeded = Math.max(0, rem - covered);
+        const pct = rem > 0 ? Math.min(100, Math.round((covered / rem) * 100)) : 100;
+        return {
+          doneAll: false,
+          id: target.id,
+          name: target.name,
+          due: target.due || '',
+          rem: rem,
+          saved: saved,
+          covered: covered,
+          stillNeeded: stillNeeded,
+          pct: pct,
+          isUrgentCard: isUrgentCard
+        };
+      }
+
+      function computePrioritySplit(amt, days, incType) {
+        const today = getTodayInfo();
+        const safeAmt = Math.max(0, Math.round(Number(amt) || 0));
+        const safeDays = Math.max(1, Math.round(Number(days) || 1));
+        const nextCredit = getNextCreditPaymentInfo(today);
+        const dailyPlanNorm = getMonthlyLimit() / today.daysInMonth;
+        const livingCeiling = Math.round(dailyPlanNorm * safeDays);
+        const currentCardPositive = Math.max(0, Number(state.cardBalance) || 0);
+        const livingNeededOnCard = Math.max(0, livingCeiling - currentCardPositive);
+
+        let loanCut = 0;
+        let extraCut = 0;
+        let toCard = 0;
+
+        if (incType === 'salary') {
+          // Funnel: 1) Next mandatory credit -> 2) Living ceiling on Ozon card -> 3) Surplus to urgent credit cards
+          loanCut = Math.min(safeAmt, nextCredit.needed);
+          const afterLoan = Math.max(0, safeAmt - loanCut);
+          toCard = Math.min(afterLoan, livingNeededOnCard);
+          extraCut = Math.max(0, afterLoan - toCard);
+        } else if (incType === 'bonus') {
+          // Rule 70/30: 70% straight to urgent credit cards / avalanche, 30% to life
+          loanCut = 0;
+          extraCut = Math.round(safeAmt * 0.7);
+          toCard = Math.max(0, safeAmt - extraCut);
+        } else {
+          // Vacation protection: next credit + 40% buffer for lean post-vacation paycheck
+          const vacLoanTarget = nextCredit.needed > 0 ? nextCredit.needed : nextCredit.amount;
+          loanCut = Math.min(safeAmt, vacLoanTarget);
+          const rem = Math.max(0, safeAmt - loanCut);
+          extraCut = Math.round(rem * 0.4);
+          toCard = Math.max(0, rem - extraCut);
+        }
+
+        return {
+          loanCut,
+          extraCut,
+          toCard,
+          livingCeiling,
+          livingNeededOnCard,
+          nextCredit
+        };
+      }
+
+      function getCurrentMonthExpenses() {
+        const today = getTodayInfo();
+        return state.expenses.filter(e => getItemMonthKey(e) === today.monthKey);
+      }
+
+      function getSpentByDay(day) {
+        return getCurrentMonthExpenses().filter(e => e.day === day).reduce((sum, e) => sum + e.amount, 0);
+      }
+
+      function getTotalMonthSpent() {
+        return getCurrentMonthExpenses().reduce((sum, e) => sum + e.amount, 0);
+      }
+
+      function getSpentBeforeToday() {
+        const today = getTodayInfo();
+        return getCurrentMonthExpenses().filter(e => e.day < today.day).reduce((sum, e) => sum + e.amount, 0);
+      }
+
+      function updateSyncIndicators(ok) {
+        const dot = document.getElementById('syncDot');
+        const badge = document.getElementById('syncStatusBadge');
+        if (devicePrefs.syncUrl && ok) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-300 shrink-0';
+          badge.textContent = 'Облако: ' + (state.lastSyncAt || 'подключено');
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        } else if (devicePrefs.syncUrl) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-300 shrink-0';
+          badge.textContent = 'Ссылка сохранена';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-300 shrink-0';
+          badge.textContent = 'Локально (1 тел.)';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        }
+      }
+
+      function renderHeader() {
+        const limit = getMonthlyLimit();
+        const daysLeft = getDaysLeftInHorizon();
+        document.getElementById('headerSubtitle').textContent =
+          'Карта Ozon ' + fmt(state.cardBalance) + ' · горизонт ' + daysLeft + ' дн.';
+        document.getElementById('btnModeToggle').textContent = fmt(limit) + '/мес';
+        document.getElementById('customMonthlyLimitInput').value = limit;
+        document.getElementById('syncUrlInput').value = devicePrefs.syncUrl || '';
+        updateSyncIndicators(Boolean(state.lastSyncAt));
+      }
+
+      function renderWhoButtons() {
+        document.querySelectorAll('.who-btn').forEach(b => {
+          const on = b.dataset.who === devicePrefs.selectedWho;
+          b.className = 'who-btn px-2.5 py-1 rounded-md transition ' + (on ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500');
+        });
+      }
+
+      function renderHero() {
+        const today = getTodayInfo();
+        const spentToday = getSpentByDay(today.day);
+        const heroCard = document.getElementById('heroCard');
+        const btnCard = document.getElementById('btnBasisCard');
+        const btnMonth = document.getElementById('btnBasisMonth');
+
+        const isCard = state.basis === 'card';
+        btnCard.className = 'px-2.5 py-1 rounded-lg transition ' + (isCard ? 'bg-white text-emerald-900 shadow-xs' : 'text-emerald-100');
+        btnMonth.className = 'px-2.5 py-1 rounded-lg transition ' + (!isCard ? 'bg-white text-emerald-900 shadow-xs' : 'text-emerald-100');
+
+        let dailyNorm = 0;
+        let todayRemaining = 0;
+        let daysLeft = 1;
+        let remainingPool = 0;
+
+        if (isCard) {
+          daysLeft = getDaysLeftInHorizon();
+          const cardStartOfToday = state.cardBalance + spentToday;
+          dailyNorm = Math.round(cardStartOfToday / daysLeft);
+          todayRemaining = dailyNorm - spentToday;
+          remainingPool = state.cardBalance;
+
+          document.getElementById('heroLabel').textContent = 'Можно потратить сегодня (с карты)';
+          document.getElementById('daysLeftBadge').textContent = (state.vacationMode ? 'Отпуск · ' : 'До след. ЗП: ') + daysLeft + ' дн.';
+        } else {
+          const monthLimit = getMonthlyLimit();
+          daysLeft = Math.max(1, today.daysInMonth - today.day + 1);
+          const budgetStartOfToday = monthLimit - getSpentBeforeToday();
+          dailyNorm = Math.round(budgetStartOfToday / daysLeft);
+          todayRemaining = dailyNorm - spentToday;
+          remainingPool = monthLimit - getTotalMonthSpent();
+
+          document.getElementById('heroLabel').textContent = 'Можно потратить сегодня (по плану)';
+          document.getElementById('daysLeftBadge').textContent = 'До конца мес.: ' + daysLeft + ' дн.';
+        }
+
+        document.getElementById('todayRemainingVal').textContent = fmt(todayRemaining);
+        document.getElementById('cardBalanceVal').textContent = fmt(state.cardBalance);
+        document.getElementById('loanReserveVal').textContent = fmt(state.loanReserve);
+        document.getElementById('extraReserveVal').textContent = fmt(state.extraReserve);
+        document.getElementById('todaySpentVal').textContent = fmt(spentToday);
+        document.getElementById('dailyNormVal').textContent = fmt(dailyNorm);
+        document.getElementById('todayDateBadge').textContent = today.label;
+        document.getElementById('vacationBadge').classList.toggle('hidden', !state.vacationMode);
+
+        const goal = getNextUrgentGoal();
+        const goalLbl = document.getElementById('urgentGoalLabel');
+        const goalNum = document.getElementById('urgentGoalNumbers');
+        const goalBar = document.getElementById('urgentGoalBar');
+        if (goal.doneAll) {
+          goalLbl.textContent = '🎉 ' + goal.name;
+          goalNum.textContent = 'Резерв: ' + fmt(goal.saved);
+          goalBar.style.width = '100%';
+          goalBar.className = 'h-full bg-emerald-300 rounded-full transition-all duration-300';
+        } else {
+          const readyTag = goal.stillNeeded === 0 ? ' · Готово к оплате ✓' : (goal.due ? ' (' + goal.due + ')' : '');
+          goalLbl.textContent = (goal.isUrgentCard ? 'Цель (кредитка): ' : 'Досрочка: ') + goal.name + readyTag;
+          goalNum.textContent = fmt(goal.covered) + ' / ' + fmt(goal.rem);
+          goalBar.style.width = goal.pct + '%';
+          goalBar.className = 'h-full rounded-full transition-all duration-300 ' + (goal.stillNeeded === 0 ? 'bg-emerald-300' : 'bg-amber-300');
+        }
+
+        const hintEl = document.getElementById('dailyHintText');
+        if (todayRemaining < 0 || state.cardBalance < 0) {
+          heroCard.className = 'rounded-2xl bg-gradient-to-br from-rose-700 to-rose-800 text-white p-4 sm:p-5 shadow-md';
+          const tomorrowNorm = Math.round(remainingPool / Math.max(1, daysLeft - 1));
+          hintEl.textContent = 'Перерасход сегодня на ' + fmt(Math.abs(todayRemaining)) + '. Завтра лимит снизится до ' + fmt(tomorrowNorm) + '.';
+        } else if (todayRemaining < dailyNorm * 0.25 && spentToday > 0) {
+          heroCard.className = 'rounded-2xl bg-gradient-to-br from-amber-600 to-orange-700 text-white p-4 sm:p-5 shadow-md';
+          hintEl.textContent = 'Лимит на сегодня почти исчерпан — покупки лучше перенести на завтра.';
+        } else {
+          heroCard.className = 'rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white p-4 sm:p-5 shadow-md';
+          hintEl.textContent = isCard
+            ? 'Бронь на кредиты (' + fmt(state.loanReserve) + ') и буфер (' + fmt(state.extraReserve) + ') защищены отдельно — тратьте только с карты.'
+            : 'Режим месячного плана (' + fmt(getMonthlyLimit()) + '). Реальный баланс карты обновляется параллельно.';
+        }
+      }
+
+      // Smart Income Splitter calculations (Priority Funnel)
+      function recalculateSplitSuggestion() {
+        const amt = Math.max(0, Math.round(Number(document.getElementById('topupInput').value) || 0));
+        const days = Math.max(1, Math.round(Number(document.getElementById('daysHorizonInput').value) || getDaysLeftInHorizon()));
+        const split = computePrioritySplit(amt, days, currentIncType);
+
+        document.getElementById('splitLoanInput').value = split.loanCut;
+        document.getElementById('splitExtraInput').value = split.extraCut;
+
+        const nc = split.nextCredit;
+        const goal = getNextUrgentGoal();
+        document.getElementById('splitCeilingHint').textContent =
+          'Потолок на жизнь (' + days + ' дн.): ' + fmt(split.livingCeiling);
+        document.getElementById('splitLoanSub').textContent = nc.needed > 0
+          ? 'Ближайший: ' + nc.name + ' (' + nc.day + '-е) · добрать ' + fmt(nc.needed) + ' из ' + fmt(nc.amount)
+          : 'Ближайший (' + nc.name + ', ' + nc.day + '-е) уже забронирован ✓';
+        document.getElementById('splitExtraSub').textContent = !goal.doneAll
+          ? 'Цель: ' + goal.name + ' · осталось накопить ' + fmt(goal.stillNeeded) + (goal.due ? ' (' + goal.due + ')' : '')
+          : 'Все срочные кредитки закрыты — копим резерв';
+
+        updateSplitPreview();
+      }
+
+      function updateSplitPreview() {
+        const amt = Math.max(0, Math.round(Number(document.getElementById('topupInput').value) || 0));
+        const loanCut = Math.max(0, Math.round(Number(document.getElementById('splitLoanInput').value) || 0));
+        const extraCut = Math.max(0, Math.round(Number(document.getElementById('splitExtraInput').value) || 0));
+        const toCard = Math.max(0, amt - loanCut - extraCut);
+        const days = Math.max(1, Math.round(Number(document.getElementById('daysHorizonInput').value) || getDaysLeftInHorizon()));
+        const newCard = state.cardBalance + toCard;
+        const newDaily = Math.round(newCard / days);
+
+        document.getElementById('splitCardPreview').textContent = '+' + fmt(toCard) + ' (итого ' + fmt(newCard) + ')';
+        document.getElementById('splitNewDailyPreview').textContent = fmt(newDaily) + '/день на ' + days + ' дн.';
+      }
+
+      function setIncomeType(type) {
+        currentIncType = type;
+        document.querySelectorAll('.inc-type-btn').forEach(b => {
+          const on = b.dataset.inctype === type;
+          b.className = 'inc-type-btn py-2 rounded-lg transition ' + (on ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600');
+        });
+        const expEl = document.getElementById('incTypeExplain');
+        const extraLbl = document.getElementById('splitExtraLabel');
+        if (type === 'salary') {
+          expEl.textContent = 'Воронка ЗП / Аванс: 1) добираем бронь ближайшего кредита, 2) пополняем карту только до нормы «на жизнь» на выбранный горизонт, 3) весь излишек сразу уходит на срочные кредитки и досрочку.';
+          extraLbl.textContent = '2. Срочные кредитки / досрочка:';
+        } else if (type === 'bonus') {
+          expEl.textContent = 'Премия / Доп. доход: правило 70/30 — 70% сразу в срочные кредитки или досрочку, 30% на карту на жизнь (можно скорректировать вручную).';
+          extraLbl.textContent = '2. Срочные кредитки / досрочка (70%):';
+        } else {
+          expEl.textContent = 'Режим «Отпускные»: бронируем ближайший кредит + 40% в отпускной буфер (чтобы закрыть «просевший» следующий аванс) и ставим длинный горизонт (21–30 дней).';
+          extraLbl.textContent = '2. Отпускной буфер / кредитки:';
+          if (Number(document.getElementById('daysHorizonInput').value) < 14) {
+            document.getElementById('daysHorizonInput').value = 21;
+          }
+        }
+        recalculateSplitSuggestion();
+      }
+
+      function renderQuickCats() {
+        const container = document.getElementById('quickCatGrid');
+        container.innerHTML = CATEGORIES.map(cat => {
+          const active = devicePrefs.selectedCat === cat.id;
+          return `<button type="button" data-cat="${cat.id}" class="cat-chip flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition ${
+            active ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+          }">
+            <i data-lucide="${cat.icon}" class="w-3.5 h-3.5 shrink-0"></i>
+            <span class="truncate">${cat.name}</span>
+          </button>`;
+        }).join('');
+
+        container.querySelectorAll('.cat-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            devicePrefs.selectedCat = btn.dataset.cat;
+            saveDevicePrefs();
+            renderQuickCats();
+            lucide.createIcons();
+          });
+        });
+      }
+
+      function renderCalendar() {
+        const today = getTodayInfo();
+        const grid = document.getElementById('calendarGrid');
+        const daysLeft = getDaysLeftInHorizon();
+        const baseDaily = state.basis === 'card'
+          ? Math.round((state.cardBalance + getSpentByDay(today.day)) / Math.max(1, daysLeft))
+          : Math.round(getMonthlyLimit() / today.daysInMonth);
+
+        document.getElementById('calendarTitle').textContent =
+          'Распределение бюджета · ' + today.monthNom + ' ' + today.year;
+
+        let html = '';
+        for (let d = 1; d <= today.daysInMonth; d++) {
+          const spent = getSpentByDay(d);
+          const isSelected = devicePrefs.selectedDay === d;
+          const isToday = d === today.day;
+          let bg = 'bg-slate-50 text-slate-700 border-slate-200';
+          if (spent > 0) {
+            if (spent <= Math.max(1, baseDaily)) bg = 'bg-emerald-50 text-emerald-900 border-emerald-200';
+            else if (spent <= Math.max(1, baseDaily) * 1.35) bg = 'bg-amber-50 text-amber-900 border-amber-300';
+            else bg = 'bg-rose-50 text-rose-900 border-rose-300';
+          }
+          if (isSelected) bg += ' ring-2 ring-emerald-600';
+
+          const dot = d === 13 ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block ml-0.5" title="Платёж Озон"></span>' :
+                      (d === 5 || d === 14 || d === 20 || d === 28) ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block ml-0.5" title="ЗП / Аванс"></span>' : '';
+
+          html += `<button type="button" data-day="${d}" class="cal-day border rounded-xl py-1.5 px-0.5 flex flex-col items-center justify-center transition hover:brightness-95 ${bg}">
+            <div class="text-xs font-bold flex items-center">${d}${isToday ? '*' : ''}${dot}</div>
+            <div class="text-[10px] leading-tight mt-0.5 font-medium ${spent > 0 ? '' : 'text-slate-400'}">
+              ${spent > 0 ? (spent >= 1000 ? (Math.round(spent / 100) / 10 + 'к') : spent) : '—'}
+            </div>
+          </button>`;
+        }
+        grid.innerHTML = html;
+
+        grid.querySelectorAll('.cal-day').forEach(btn => {
+          btn.addEventListener('click', () => {
+            devicePrefs.selectedDay = Number(btn.dataset.day);
+            saveDevicePrefs();
+            renderCalendar();
+          });
+        });
+
+        const dayExpenses = getCurrentMonthExpenses().filter(e => e.day === devicePrefs.selectedDay);
+        const dayTotal = dayExpenses.reduce((s, e) => s + e.amount, 0);
+        document.getElementById('selectedDayLabel').textContent =
+          'Траты за ' + devicePrefs.selectedDay + ' ' + today.monthGen + (devicePrefs.selectedDay === today.day ? ' (сегодня)' : '');
+        document.getElementById('selectedDayTotal').textContent = fmt(dayTotal);
+
+        const listEl = document.getElementById('selectedDayList');
+        if (dayExpenses.length === 0) {
+          listEl.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center bg-slate-50 rounded-xl">В этот день трат не записано</div>';
+        } else {
+          listEl.innerHTML = dayExpenses.map(e => renderExpenseRow(e)).join('');
+          attachDeleteHandlers(listEl);
+        }
+      }
+
+      function renderExpenseRow(e) {
+        const cat = CATEGORIES.find(c => c.id === e.cat) || CATEGORIES[CATEGORIES.length - 1];
+        const dateLabel = e.day + ' ' + formatItemMonthLabel(e, false);
+        const subtitle = e.note ? escHtml(e.note) + ' · ' + dateLabel : dateLabel;
+        return `<div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-800 truncate">${escHtml(cat.name)}</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">${escHtml(e.who)}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 truncate mt-0.5">${subtitle}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-extrabold text-slate-900">−${fmt(e.amount)}</span>
+            <button type="button" data-del="${escHtml(e.id)}" class="del-exp text-slate-400 hover:text-rose-600 p-1 transition" title="Удалить">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>`;
+      }
+
+      function attachDeleteHandlers(root) {
+        root.querySelectorAll('.del-exp').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.del;
+            const target = state.expenses.find(x => x.id === id);
+            if (target) {
+              state.cardBalance = Math.round((state.cardBalance + target.amount) * 100) / 100;
+              state.expenses = state.expenses.filter(x => x.id !== id);
+              if (!state.deletedExpenseIds.includes(id)) {
+                state.deletedExpenseIds.push(id);
+              }
+              saveState(true);
+              renderAll();
+              showToast('Запись удалена, ' + fmt(target.amount) + ' возвращено на карту');
+            }
+          });
+        });
+      }
+
+      function renderExpensesTab() {
+        const today = getTodayInfo();
+        const monthIncomes = state.incomes.filter(i => getItemMonthKey(i) === today.monthKey);
+        const incTotal = monthIncomes.reduce((s, i) => s + i.amount, 0);
+        document.getElementById('totalIncomeFact').textContent = '+' + fmt(incTotal);
+        const incListEl = document.getElementById('incomeHistoryList');
+        if (monthIncomes.length === 0) {
+          incListEl.innerHTML = '<div class="text-xs text-slate-400 py-2.5 text-center bg-slate-50 rounded-xl">Нажмите «+ Приход / Отпуск» на главном экране при получении ЗП, премии или отпускных</div>';
+        } else {
+          const typeNames = { salary: 'ЗП / Аванс', bonus: 'Премия / Доп.', vacation: 'Отпускные' };
+          incListEl.innerHTML = monthIncomes.slice().reverse().map(inc => `
+            <div class="flex items-center justify-between gap-2 bg-emerald-50/50 border border-emerald-100 rounded-xl px-3 py-2 text-xs">
+              <div>
+                <div class="font-bold text-emerald-900">${typeNames[inc.type] || 'Приход'} · ${inc.day} ${formatItemMonthLabel(inc, true)}</div>
+                <div class="text-[11px] text-slate-500">Карта: +${fmt(inc.toCard)} · Кредиты: +${fmt(inc.toLoan)} · Буфер: +${fmt(inc.toExtra)}</div>
+              </div>
+              <span class="font-extrabold text-emerald-700 shrink-0">+${fmt(inc.amount)}</span>
+            </div>
+          `).join('');
+        }
+
+        const limit = getMonthlyLimit();
+        document.getElementById('totalBudgetCaption').textContent = 'План: ' + fmt(limit);
+        const barsEl = document.getElementById('categoryBars');
+        const scale = state.mode === 'custom' ? (limit / 88000) : 1;
+        const monthExpenses = getCurrentMonthExpenses();
+
+        barsEl.innerHTML = CATEGORIES.map(cat => {
+          const plan = Math.round((state.mode === 'base' ? cat.planBase : cat.planBridge) * scale);
+          const spent = monthExpenses.filter(e => e.cat === cat.id).reduce((s, e) => s + e.amount, 0);
+          const pct = Math.min(100, plan > 0 ? Math.round((spent / plan) * 100) : 0);
+          const over = spent > plan;
+          return `<div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="font-semibold text-slate-700">${cat.name}</span>
+              <span class="${over ? 'text-rose-600 font-bold' : 'text-slate-600 font-medium'}">${fmt(spent)} / ${fmt(plan)}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300 ${over ? 'bg-rose-500' : cat.color}" style="width: ${pct}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+
+        const filterCat = document.getElementById('filterCat');
+        if (filterCat.options.length <= 1) {
+          CATEGORIES.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.name;
+            filterCat.appendChild(opt);
+          });
+        }
+
+        const whoVal = document.getElementById('filterWho').value;
+        const catVal = filterCat.value;
+        const filtered = state.expenses
+          .filter(e => (whoVal === 'all' || e.who === whoVal) && (catVal === 'all' || e.cat === catVal))
+          .slice()
+          .sort((a, b) => (b.ts || 0) - (a.ts || 0) || b.day - a.day);
+
+        const histEl = document.getElementById('fullHistoryList');
+        if (filtered.length === 0) {
+          histEl.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center bg-slate-50 rounded-xl">Расходов по выбранному фильтру пока нет</div>';
+        } else {
+          histEl.innerHTML = filtered.map(e => renderExpenseRow(e)).join('');
+          attachDeleteHandlers(histEl);
+        }
+      }
+
+      function renderDebtsTab() {
+        const nc = getNextCreditPaymentInfo();
+        const goal = getNextUrgentGoal();
+        document.getElementById('ozonAlertTitle').textContent =
+          'Ближайший кредит: ' + nc.name + ' (' + nc.day + '-е число) — ' + fmt(nc.amount);
+        document.getElementById('ozonAlertText').textContent =
+          (nc.needed === 0
+            ? 'Бронь кредитов (' + fmt(state.loanReserve) + ') полностью покрывает платёж ✓. '
+            : 'В брони кредитов ' + fmt(state.loanReserve) + ' — нужно добрать ещё ' + fmt(nc.needed) + '. ') +
+          (!goal.doneAll
+            ? 'Конверт «Кредитки / Досрочка»: ' + fmt(state.extraReserve) + ' (цель — ' + goal.name + ', осталось ' + fmt(goal.rem) + ').'
+            : 'Все срочные кредитки закрыты.');
+
+        const nonMortgage = state.debts.filter(d => !d.isMortgage);
+        const initTotal = nonMortgage.reduce((s, d) => s + d.initial, 0);
+        const remTotal = nonMortgage.reduce((s, d) => s + Math.max(0, d.initial - d.paid), 0);
+        const paidPct = initTotal > 0 ? Math.round(((initTotal - remTotal) / initTotal) * 100) : 0;
+        const activeMonthly = state.debts.filter(d => (d.initial - d.paid) > 0).reduce((s, d) => s + d.monthly, 0);
+
+        document.getElementById('debtExMortgageVal').textContent = fmt(remTotal);
+        document.getElementById('debtProgressPct').textContent = 'Погашено ' + paidPct + '% (' + fmt(initTotal - remTotal) + ')';
+        document.getElementById('monthlyDebtPmtVal').textContent = fmt(activeMonthly);
+
+        const listEl = document.getElementById('debtListContainer');
+        listEl.innerHTML = state.debts.map(d => {
+          const rem = Math.max(0, d.initial - d.paid);
+          const pct = d.initial > 0 ? Math.min(100, Math.round((d.paid / d.initial) * 100)) : 0;
+          const closed = rem === 0;
+          const badgeColor = closed ? 'bg-emerald-100 text-emerald-800' :
+                             d.priority === 1 ? 'bg-rose-100 text-rose-800' :
+                             d.isMortgage ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-800';
+          return `<div class="border ${closed ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/50'} rounded-xl p-3 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-slate-900 ${closed ? 'line-through text-slate-400' : ''}">${escHtml(d.name)}</span>
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${badgeColor}">${closed ? 'Закрыт' : escHtml(d.type)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${escHtml(d.due)} · Ставка: ${escHtml(d.rate)}${d.monthly > 0 ? ' · Платёж ' + fmt(d.monthly) : ''}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xs font-extrabold text-slate-900">${fmt(rem)}</div>
+                ${!closed ? `<button type="button" data-debt="${escHtml(d.id)}" class="pay-debt-btn mt-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">Внести</button>` : ''}
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('.pay-debt-btn').forEach(btn => {
+          btn.addEventListener('click', () => openDebtModal(btn.dataset.debt));
+        });
+      }
+
+      function openDebtModal(debtId) {
+        const d = state.debts.find(x => x.id === debtId);
+        if (!d) return;
+        modalDebtId = debtId;
+        const rem = Math.max(0, d.initial - d.paid);
+        document.getElementById('debtModalTitle').textContent = d.name;
+        document.getElementById('debtModalSub').textContent = 'Текущий остаток: ' + fmt(rem);
+        const input = document.getElementById('debtPayInput');
+        input.value = d.monthly > 0 ? Math.min(d.monthly, rem) : rem;
+
+        const srcSel = document.getElementById('debtPaySource');
+        srcSel.innerHTML = [
+          `<option value="extra">Конверт «Кредитки / Досрочка» (${fmt(state.extraReserve)})</option>`,
+          `<option value="loan">Конверт «Бронь кредитов» (${fmt(state.loanReserve)})</option>`,
+          `<option value="card">Карта Ozon (${fmt(state.cardBalance)})</option>`,
+          `<option value="external">Внешние средства (не менять конверты)</option>`
+        ].join('');
+        // Smart default: urgent credit cards -> extraReserve, monthly loans -> loanReserve
+        if (d.monthly === 0) {
+          srcSel.value = state.extraReserve > 0 ? 'extra' : (state.loanReserve > 0 ? 'loan' : 'external');
+        } else {
+          srcSel.value = state.loanReserve > 0 ? 'loan' : (state.extraReserve > 0 ? 'extra' : 'external');
+        }
+
+        document.getElementById('debtModal').classList.remove('hidden');
+        setTimeout(() => input.focus(), 50);
+      }
+
+      function closeDebtModal() {
+        modalDebtId = null;
+        document.getElementById('debtModal').classList.add('hidden');
+      }
+
+      function renderMenuTab() {
+        document.getElementById('appsScriptCode').value = APPS_SCRIPT_TEMPLATE;
+
+        const shopEl = document.getElementById('shoppingListContainer');
+        const checkedCount = state.shopping.filter(i => i.done).length;
+        const totalPlan = state.shopping.reduce((s, i) => s + i.price, 0);
+        document.getElementById('shopProgressText').textContent =
+          `Куплено ${checkedCount} из ${state.shopping.length} · Бюджет: ${fmt(totalPlan)}`;
+
+        shopEl.innerHTML = state.shopping.map(item => `
+          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${item.done ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-50 border-slate-100'} cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" data-shop="${escHtml(item.id)}" ${item.done ? 'checked' : ''} class="shop-cb w-4 h-4 accent-emerald-600 rounded shrink-0" />
+              <span class="text-xs font-medium ${item.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escHtml(item.name)}</span>
+            </div>
+            <span class="text-xs font-bold text-slate-600 shrink-0">${fmt(item.price)}</span>
+          </label>
+        `).join('');
+
+        shopEl.querySelectorAll('.shop-cb').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const it = state.shopping.find(x => x.id === cb.dataset.shop);
+            if (it) {
+              it.done = cb.checked;
+              it.doneUpdatedAt = Date.now();
+            }
+            saveState(true);
+            renderMenuTab();
+          });
+        });
+
+        const mealsEl = document.getElementById('mealPlanContainer');
+        mealsEl.innerHTML = MEAL_PLAN.map(m => `
+          <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 space-y-1 text-xs">
+            <div class="font-bold text-emerald-800">${m.day}</div>
+            <div><span class="text-slate-500">Завтрак:</span> <span class="text-slate-800">${m.b}</span></div>
+            <div><span class="text-slate-500">Обед:</span> <span class="text-slate-800">${m.l}</span></div>
+            <div><span class="text-slate-500">Ужин:</span> <span class="text-slate-800">${m.d}</span></div>
+          </div>
+        `).join('');
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderWhoButtons();
+        renderHero();
+        renderQuickCats();
+        renderCalendar();
+        renderExpensesTab();
+        renderDebtsTab();
+        renderMenuTab();
+        lucide.createIcons();
+      }
+
+      // --- Event Listeners ---
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          ['today', 'expenses', 'debts', 'menu'].forEach(t => {
+            document.getElementById('tab-' + t).classList.toggle('hidden', t !== activeTab);
+          });
+          document.querySelectorAll('.nav-btn').forEach(b => {
+            const on = b.dataset.tab === activeTab;
+            b.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] transition ' +
+              (on ? 'text-emerald-700 bg-emerald-50 font-bold' : 'text-slate-500 font-medium');
+          });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.querySelectorAll('.menu-sub-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeMenuSub = btn.dataset.sub;
+          ['sync', 'shop', 'meals'].forEach(s => {
+            document.getElementById('sub-' + s).classList.toggle('hidden', s !== activeMenuSub);
+          });
+          document.querySelectorAll('.menu-sub-btn').forEach(b => {
+            const on = b.dataset.sub === activeMenuSub;
+            b.className = 'menu-sub-btn flex-1 py-2 rounded-lg transition ' +
+              (on ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600');
+          });
+        });
+      });
+
+      document.getElementById('btnHeaderSync').addEventListener('click', () => {
+        checkDayRollover(false);
+        scheduleCloudSync(false, false);
+      });
+
+      document.getElementById('btnBasisCard').addEventListener('click', () => {
+        state.basis = 'card';
+        state.settingsUpdatedAt = Date.now();
+        saveLocalState();
+        renderHero();
+        renderCalendar();
+      });
+      document.getElementById('btnBasisMonth').addEventListener('click', () => {
+        state.basis = 'month';
+        state.settingsUpdatedAt = Date.now();
+        saveLocalState();
+        renderHero();
+        renderCalendar();
+      });
+
+      // Smart Income Modal
+      document.getElementById('btnOpenIncomeModal').addEventListener('click', () => {
+        const today = getTodayInfo();
+        const nextPd = getNextPaydayInfo(today);
+        const pdBtn = document.getElementById('btnNextPaydayPreset');
+        pdBtn.dataset.days = String(nextPd.days);
+        pdBtn.textContent = nextPd.label;
+
+        document.getElementById('incomeModalSub').textContent = 'Карта Ozon сейчас: ' + fmt(state.cardBalance);
+        document.getElementById('exactBalanceInput').value = Math.round(state.cardBalance);
+        document.getElementById('topupInput').value = '';
+        document.getElementById('daysHorizonInput').value = getDaysLeftInHorizon();
+        setIncomeType('salary');
+        document.getElementById('incomeModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseIncomeModal').addEventListener('click', () => {
+        document.getElementById('incomeModal').classList.add('hidden');
+      });
+
+      document.querySelectorAll('.inc-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => setIncomeType(btn.dataset.inctype));
+      });
+      document.getElementById('topupInput').addEventListener('input', recalculateSplitSuggestion);
+      document.getElementById('splitLoanInput').addEventListener('input', updateSplitPreview);
+      document.getElementById('splitExtraInput').addEventListener('input', updateSplitPreview);
+      document.getElementById('daysHorizonInput').addEventListener('input', recalculateSplitSuggestion);
+
+      document.querySelectorAll('.day-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('daysHorizonInput').value = btn.dataset.days;
+          recalculateSplitSuggestion();
+        });
+      });
+
+      document.getElementById('btnConfirmTopup').addEventListener('click', () => {
+        const today = getTodayInfo();
+        const amt = Math.round(Number(document.getElementById('topupInput').value) || 0);
+        const loanCut = Math.max(0, Math.round(Number(document.getElementById('splitLoanInput').value) || 0));
+        const extraCut = Math.max(0, Math.round(Number(document.getElementById('splitExtraInput').value) || 0));
+        const days = Math.max(1, Math.round(Number(document.getElementById('daysHorizonInput').value) || getDaysLeftInHorizon()));
+
+        if (amt <= 0) {
+          showToast('Введите пришедшую сумму');
+          return;
+        }
+        if (loanCut + extraCut > amt) {
+          showToast('Сумма по конвертам больше пришедшей суммы');
+          return;
+        }
+        const toCard = amt - loanCut - extraCut;
+        state.loanReserve = Math.round((state.loanReserve + loanCut) * 100) / 100;
+        state.extraReserve = Math.round((state.extraReserve + extraCut) * 100) / 100;
+        state.cardBalance = Math.round((state.cardBalance + toCard) * 100) / 100;
+        state.daysHorizon = days;
+        state.horizonEndDate = addCalendarDays(today.dateKey, days);
+        state.vacationMode = (currentIncType === 'vacation');
+        state.settingsUpdatedAt = Date.now();
+        state.incomes.push({
+          id: 'inc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          day: today.day,
+          monthKey: today.monthKey,
+          dateKey: today.dateKey,
+          type: currentIncType,
+          amount: amt,
+          toLoan: loanCut,
+          toExtra: extraCut,
+          toCard: toCard,
+          ts: Date.now()
+        });
+        saveState(true);
+        document.getElementById('incomeModal').classList.add('hidden');
+        renderAll();
+        showToast('Разложено: кредиты +' + fmt(loanCut) + ', кредитки +' + fmt(extraCut) + ', карта +' + fmt(toCard));
+      });
+
+      document.getElementById('btnSetExactBalance').addEventListener('click', () => {
+        const today = getTodayInfo();
+        const val = Math.round(Number(document.getElementById('exactBalanceInput').value));
+        const days = Math.max(1, Math.round(Number(document.getElementById('daysHorizonInput').value) || getDaysLeftInHorizon()));
+        if (isNaN(val) || val < 0) { showToast('Введите корректный остаток'); return; }
+        state.cardBalance = val;
+        state.daysHorizon = days;
+        state.horizonEndDate = addCalendarDays(today.dateKey, days);
+        state.balanceOverrideTs = Date.now();
+        state.settingsUpdatedAt = Date.now();
+        saveState(true);
+        document.getElementById('incomeModal').classList.add('hidden');
+        renderAll();
+        showToast('Баланс карты обновлён: ' + fmt(val));
+      });
+
+      document.querySelectorAll('.who-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          devicePrefs.selectedWho = btn.dataset.who;
+          saveDevicePrefs();
+          renderWhoButtons();
+        });
+      });
+
+      document.querySelectorAll('.preset-amt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('quickAmount');
+          inp.value = (Number(inp.value) || 0) + Number(btn.dataset.preset);
+        });
+      });
+
+      document.getElementById('btnAddQuickExpense').addEventListener('click', () => {
+        checkDayRollover(false);
+        const today = getTodayInfo();
+        const amtInput = document.getElementById('quickAmount');
+        const noteInput = document.getElementById('quickNote');
+        const amount = Math.round(Number(amtInput.value));
+        if (!amount || amount <= 0) {
+          amtInput.focus();
+          showToast('Введите сумму расхода');
+          return;
+        }
+        const catObj = CATEGORIES.find(c => c.id === devicePrefs.selectedCat);
+        const expDay = devicePrefs.selectedDay || today.day;
+        const dd = String(expDay).padStart(2, '0');
+        const mm = String(today.month + 1).padStart(2, '0');
+
+        state.expenses.push({
+          id: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          day: expDay,
+          monthKey: today.monthKey,
+          dateKey: `${today.year}-${mm}-${dd}`,
+          dateStr: `${dd}.${mm}.${today.year}`,
+          who: devicePrefs.selectedWho,
+          cat: devicePrefs.selectedCat,
+          catName: catObj ? (catObj.sheetName || catObj.name) : devicePrefs.selectedCat,
+          note: noteInput.value.trim(),
+          amount: amount,
+          ts: Date.now()
+        });
+        state.cardBalance = Math.round((state.cardBalance - amount) * 100) / 100;
+        amtInput.value = '';
+        noteInput.value = '';
+        saveState(true);
+        renderAll();
+        showToast('Расход −' + fmt(amount) + ' · На карте ' + fmt(state.cardBalance));
+      });
+
+      document.getElementById('btnQuickAddTop').addEventListener('click', () => {
+        document.querySelector('[data-tab="today"]').click();
+        setTimeout(() => document.getElementById('quickAmount').focus(), 100);
+      });
+
+      document.getElementById('btnModeToggle').addEventListener('click', () => {
+        state.mode = state.mode === 'bridge' ? 'base' : 'bridge';
+        state.settingsUpdatedAt = Date.now();
+        saveState(true);
+        renderAll();
+        showToast(state.mode === 'bridge' ? 'Режим «Мостик»: 88 000 ₽/мес' : 'Базовый режим: 95 000 ₽/мес');
+      });
+
+      document.getElementById('btnSelectToday').addEventListener('click', () => {
+        const today = getTodayInfo();
+        devicePrefs.selectedDay = today.day;
+        devicePrefs.lastActiveDate = today.dateKey;
+        saveDevicePrefs();
+        renderCalendar();
+      });
+
+      document.getElementById('filterWho').addEventListener('change', renderExpensesTab);
+      document.getElementById('filterCat').addEventListener('change', renderExpensesTab);
+
+      document.getElementById('btnSaveSyncUrl').addEventListener('click', () => {
+        const url = document.getElementById('syncUrlInput').value.trim();
+        if (!url.startsWith('https://script.google.com/')) {
+          showToast('Ссылка должна начинаться с https://script.google.com/');
+          return;
+        }
+        devicePrefs.syncUrl = url;
+        state.syncUrl = url;
+        saveDevicePrefs();
+        saveLocalState();
+        // Always pull & merge BEFORE pushing so a second phone never overwrites cloud data
+        scheduleCloudSync(true, false);
+      });
+
+      document.getElementById('btnPullCloud').addEventListener('click', () => {
+        scheduleCloudSync(false, false);
+      });
+
+      document.getElementById('btnCopyAppsScript').addEventListener('click', () => {
+        const text = APPS_SCRIPT_TEMPLATE;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Скрипт скопирован')).catch(() => fallbackCopy());
+        } else {
+          fallbackCopy();
+        }
+        function fallbackCopy() {
+          const ta = document.getElementById('appsScriptCode');
+          ta.select();
+          try { document.execCommand('copy'); showToast('Скрипт скопирован'); } catch (e) { showToast('Выделите код и скопируйте вручную'); }
+        }
+      });
+
+      document.getElementById('btnCloseDebtModal').addEventListener('click', closeDebtModal);
+      document.getElementById('btnCancelDebtModal').addEventListener('click', closeDebtModal);
+      document.getElementById('btnPayFullDebt').addEventListener('click', () => {
+        const d = state.debts.find(x => x.id === modalDebtId);
+        if (d) document.getElementById('debtPayInput').value = Math.max(0, d.initial - d.paid);
+      });
+      document.getElementById('btnConfirmDebtPay').addEventListener('click', () => {
+        const d = state.debts.find(x => x.id === modalDebtId);
+        const val = Math.round(Number(document.getElementById('debtPayInput').value));
+        const src = document.getElementById('debtPaySource').value;
+        if (!d || !val || val <= 0) { showToast('Введите корректную сумму'); return; }
+        d.paid = Math.min(d.initial, d.paid + val);
+        if (src === 'extra') {
+          state.extraReserve = Math.max(0, Math.round((state.extraReserve - val) * 100) / 100);
+        } else if (src === 'loan') {
+          state.loanReserve = Math.max(0, Math.round((state.loanReserve - val) * 100) / 100);
+        } else if (src === 'card') {
+          state.cardBalance = Math.round((state.cardBalance - val) * 100) / 100;
+        }
+        saveState(true);
+        closeDebtModal();
+        renderAll();
+        showToast('Платёж ' + fmt(val) + ' учтён');
+      });
+
+      document.getElementById('btnResetShop').addEventListener('click', () => {
+        const nowTs = Date.now();
+        state.shopping.forEach(i => { i.done = false; i.doneUpdatedAt = nowTs; });
+        saveState(true);
+        renderMenuTab();
+        showToast('Список покупок обновлён');
+      });
+
+      document.getElementById('btnSaveCustomLimit').addEventListener('click', () => {
+        const val = Math.round(Number(document.getElementById('customMonthlyLimitInput').value));
+        if (!val || val < 10000) { showToast('Минимум 10 000 ₽'); return; }
+        state.mode = 'custom';
+        state.customLimit = val;
+        state.settingsUpdatedAt = Date.now();
+        saveState(true);
+        renderAll();
+        showToast('Лимит обновлён: ' + fmt(val));
+      });
+
+      document.getElementById('btnExportCSV').addEventListener('click', () => {
+        const today = getTodayInfo();
+        const header = 'Дата;Кто;Категория;Комментарий;Сумма\n';
+        const rows = state.expenses.map(e => {
+          const cat = CATEGORIES.find(c => c.id === e.cat);
+          const dateStr = formatItemDateDot(e);
+          return `${dateStr};${e.who};${cat ? cat.name : e.cat};${(e.note || '').replace(/;/g, ',')};${e.amount}`;
+        }).join('\n');
+        const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `semeyny_budget_${today.monthKey}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV выгружен');
+      });
+
+      document.getElementById('btnExportJSON').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'family_budget_backup.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Резервная копия сохранена');
+      });
+
+      document.getElementById('inputImportJSON').addEventListener('change', (ev) => {
+        const file = ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(reader.result);
+            if (!Array.isArray(imported.expenses) || !Array.isArray(imported.debts)) throw new Error('bad');
+            state = normalizeState(imported);
+            state.balanceOverrideTs = Date.now();
+            state.settingsUpdatedAt = Date.now();
+            saveState(true);
+            renderAll();
+            showToast('База успешно загружена');
+          } catch (e) {
+            showToast('Неверный формат файла JSON');
+          }
+        };
+        reader.readAsText(file);
+        ev.target.value = '';
+      });
+
+      document.getElementById('btnResetAllTrigger').addEventListener('click', () => {
+        document.getElementById('resetModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCancelReset').addEventListener('click', () => {
+        document.getElementById('resetModal').classList.add('hidden');
+      });
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        state = createDefaultState();
+        state.syncUrl = devicePrefs.syncUrl;
+        state.resetTs = Date.now();
+        state.balanceOverrideTs = Date.now();
+        state.settingsUpdatedAt = Date.now();
+        saveState(true);
+        document.getElementById('resetModal').classList.add('hidden');
+        renderAll();
+        showToast('Данные сброшены к 5 973,56 ₽');
+      });
+
+      // Auto day-rollover & cloud refresh when returning to app or across midnight
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkDayRollover(true);
+          if (devicePrefs.syncUrl) scheduleCloudSync(false, true);
+        }
+      });
+      window.addEventListener('focus', () => {
+        checkDayRollover(true);
+      });
+      setInterval(() => {
+        checkDayRollover(true);
+      }, 30000);
+
+      // Periodic background cloud pull every 60s while visible
+      setInterval(() => {
+        if (document.visibilityState === 'visible' && devicePrefs.syncUrl && !syncInFlight) {
+          scheduleCloudSync(false, true);
+        }
+      }, 60000);
+
+      // Initial render + automatic cloud sync on startup
+      renderAll();
+      if (devicePrefs.syncUrl) {
+        scheduleCloudSync(false, true);
+      }
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .then((reg) => {
+            // Check for updates periodically when app is reopened
+            reg.update().catch(() => {});
+          })
+          .catch((err) => console.warn('SW registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>
