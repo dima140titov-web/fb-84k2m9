@@ -2,15 +2,12 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="description" content="Семейный бюджет — дневной лимит, конверты, учёт расходов и план выхода из долгов" />
-  <meta name="theme-color" content="#065f46" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#065f46" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Бюджет" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <title>Семейный бюджет — Дневной лимит, конверты и учёт плавающих доходов</title>
@@ -27,7 +24,6 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .safe-bottom { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
-    .safe-top { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
     @keyframes fadeSlide {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
@@ -46,7 +42,7 @@
   <div class="w-full max-w-2xl min-h-screen bg-slate-50 shadow-sm flex flex-col relative">
 
     <!-- Top Header -->
-    <header class="sticky top-0 z-30 bg-emerald-800 text-white px-4 safe-top pb-3.5 shadow-md">
+    <header class="sticky top-0 z-30 bg-emerald-800 text-white px-4 pt-3 pb-3.5 shadow-md">
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
@@ -152,6 +148,27 @@
           </div>
 
           <div id="quickCatGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+
+          <!-- Source & Budget Scope Selectors (v2) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+            <div>
+              <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Источник оплаты</div>
+              <div class="grid grid-cols-2 gap-1 text-[11px] font-semibold">
+                <button type="button" data-source="Карта Ozon" class="src-btn px-2 py-1.5 rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800 transition truncate">Карта Ozon</button>
+                <button type="button" data-source="Другая карта" class="src-btn px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition truncate">Другая карта</button>
+                <button type="button" data-source="Наличные" class="src-btn px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition truncate">Наличные</button>
+                <button type="button" data-source="Конверт" class="src-btn px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition truncate">Конверт</button>
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Учёт в лимите месяца</div>
+              <div class="grid grid-cols-2 gap-1 text-[11px] font-semibold">
+                <button type="button" data-scope="Быт" class="scope-btn px-2 py-1.5 rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800 transition">Быт (в лимит)</button>
+                <button type="button" data-scope="Вне лимита" class="scope-btn px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition">Вне лимита</button>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1 leading-tight">«Вне лимита» — для крупных разовых покупок (техника, ремонт).</p>
+            </div>
+          </div>
 
           <div class="flex flex-col sm:flex-row gap-2">
             <div class="relative flex-1">
@@ -572,9 +589,9 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'family_budget_scenario_a_v4';
+      const STORAGE_KEY = 'family_budget_scenario_a_v5';
       const DEVICE_PREFS_KEY = 'family_budget_device_prefs_v1';
-      const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyIdJ-fwL5XsV_ZhUjf1pw70pQx1qnbpKv1aBtH593OzC2gOtd_CB6aOm-pQKqPQWgL9Q/exec';
+      const DEFAULT_SYNC_URL = '';
 
       const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
       const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -604,12 +621,12 @@ function doPost(e) {
     sh.getRange('A1').setValue(JSON.stringify(finalData));
     sh.getRange('A2').setValue(new Date());
 
-    // 1) Полная синхронизация листа "Учёт расходов" строго в столбцы B:F (без сдвига и дублей)
+    // 1) Журнал расходов -> строго столбцы A:I с 5-й строки (без сдвига)
     syncExpensesSheet_(ss, finalData.expenses || []);
-    // 2) Полная синхронизация листа "Доходы и Конверты" (B10:G и I10, формулы в H не трогаем)
-    syncIncomesSheet_(ss, finalData.incomes || []);
-    // 3) Синхронизация внесённых оплат на лист "Кредиты и долги" (F5:F14)
-    syncDebtsSheet_(ss, finalData.debts || []);
+    // 2) Доходы и Конверты -> стартовые остатки B3:B5 + приходы A11:G и I11:J (формулу H не трогаем)
+    syncIncomesSheet_(ss, finalData.incomes || [], finalData);
+    // 3) Оплаты долгов -> строго столбцы A:G с 5-й строки (автоматически обновляет долги, конверты и календарь)
+    syncDebtPaymentsSheet_(ss, finalData.debtPayments || []);
 
     return ContentService.createTextOutput(JSON.stringify({ ok: true, state: finalData }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -625,7 +642,15 @@ function parseItemDate_(item) {
       return new Date(p[0], p[1] - 1, p[2]);
     }
   }
-  return new Date(2026, 11, Number(item && item.day) || 8);
+  return new Date();
+}
+
+function getMonthKey_(item) {
+  if (item && item.monthKey && String(item.monthKey).length === 7) return String(item.monthKey);
+  var d = parseItemDate_(item);
+  var m = String(d.getMonth() + 1);
+  if (m.length < 2) m = '0' + m;
+  return d.getFullYear() + '-' + m;
 }
 
 function mapCategoryToSheet_(catId, fallbackName) {
@@ -647,62 +672,85 @@ function syncExpensesSheet_(ss, expenses) {
     if (!expSheet) return;
     var maxClear = Math.max(expSheet.getLastRow(), 20);
     if (maxClear >= 5) {
-      expSheet.getRange(5, 1, maxClear - 4, 6).clearContent();
+      expSheet.getRange(5, 1, maxClear - 4, 9).clearContent();
     }
     if (!Array.isArray(expenses) || expenses.length === 0) return;
     var rows = expenses.map(function(item) {
       return [
         parseItemDate_(item),
+        getMonthKey_(item),
         item.who || '',
         mapCategoryToSheet_(item.cat, item.catName),
         item.note || '',
-        Number(item.amount) || 0
+        item.source || 'Карта Ozon',
+        item.budgetScope || 'Быт',
+        Number(item.amount) || 0,
+        item.id || ''
       ];
     });
-    expSheet.getRange(5, 2, rows.length, 5).setValues(rows);
+    expSheet.getRange(5, 1, rows.length, 9).setValues(rows);
   } catch (err) {}
 }
 
-function syncIncomesSheet_(ss, incomes) {
+function syncIncomesSheet_(ss, incomes, stateObj) {
   try {
     var incSheet = ss.getSheetByName('Доходы и Конверты');
     if (!incSheet) return;
-    var clearRows = 100;
-    incSheet.getRange(10, 2, clearRows, 6).clearContent();
-    incSheet.getRange(10, 9, clearRows, 1).clearContent();
+    if (stateObj && typeof stateObj.startCardBalance === 'number') {
+      incSheet.getRange('B3').setValue(stateObj.startCardBalance);
+    }
+    if (stateObj && typeof stateObj.startLoanReserve === 'number') {
+      incSheet.getRange('B4').setValue(stateObj.startLoanReserve);
+    }
+    if (stateObj && typeof stateObj.startExtraReserve === 'number') {
+      incSheet.getRange('B5').setValue(stateObj.startExtraReserve);
+    }
+    var clearRows = 190;
+    incSheet.getRange(11, 1, clearRows, 7).clearContent();
+    incSheet.getRange(11, 9, clearRows, 2).clearContent();
     if (!Array.isArray(incomes) || incomes.length === 0) return;
     var typeNames = { salary: 'ЗП / Аванс', bonus: 'Премия / Доп.', vacation: 'Отпускные' };
     var slice = incomes.slice(0, clearRows);
     var leftRows = slice.map(function(inc) {
       return [
         parseItemDate_(inc),
-        'Семья',
-        typeNames[inc.type] || 'Приход',
+        getMonthKey_(inc),
+        inc.who || 'Семья',
+        typeNames[inc.type] || 'ЗП / Аванс',
         Number(inc.amount) || 0,
         Number(inc.toLoan) || 0,
         Number(inc.toExtra) || 0
       ];
     });
-    var noteRows = slice.map(function(inc) {
-      return ['Из приложения (' + (typeNames[inc.type] || 'Приход') + ')'];
+    var rightRows = slice.map(function(inc) {
+      return [inc.note || ('Из приложения (' + (typeNames[inc.type] || 'Приход') + ')'), inc.id || ''];
     });
-    incSheet.getRange(10, 2, leftRows.length, 6).setValues(leftRows);
-    incSheet.getRange(10, 9, noteRows.length, 1).setValues(noteRows);
+    incSheet.getRange(11, 1, leftRows.length, 7).setValues(leftRows);
+    incSheet.getRange(11, 9, rightRows.length, 2).setValues(rightRows);
   } catch (err) {}
 }
 
-function syncDebtsSheet_(ss, debts) {
+function syncDebtPaymentsSheet_(ss, payments) {
   try {
-    var debtSheet = ss.getSheetByName('Кредиты и долги');
-    if (!debtSheet || !Array.isArray(debts)) return;
-    var rowMap = {
-      gpb_cc: 5, tax: 6, dev: 7, tbank_jan: 8, wife_cc: 9,
-      tbank_may: 10, gpb_loan: 11, ozon_loan: 12, alfa_loan: 13, sber_mort: 14
-    };
-    debts.forEach(function(d) {
-      var r = rowMap[d && d.id];
-      if (r) debtSheet.getRange(r, 6).setValue(Number(d.paid) || 0);
+    var paySheet = ss.getSheetByName('Оплаты долгов');
+    if (!paySheet) return;
+    var maxClear = Math.max(paySheet.getLastRow(), 20);
+    if (maxClear >= 5) {
+      paySheet.getRange(5, 1, maxClear - 4, 7).clearContent();
+    }
+    if (!Array.isArray(payments) || payments.length === 0) return;
+    var rows = payments.map(function(p) {
+      return [
+        parseItemDate_(p),
+        getMonthKey_(p),
+        p.debtName || '',
+        Number(p.amount) || 0,
+        p.source || 'Другая карта / Нал',
+        p.note || 'Из приложения',
+        p.id || ''
+      ];
     });
+    paySheet.getRange(5, 1, rows.length, 7).setValues(rows);
   } catch (err) {}
 }
 
@@ -715,50 +763,63 @@ function mergeServerState_(existing, incoming) {
   (existing.deletedExpenseIds || []).concat(incoming.deletedExpenseIds || []).forEach(function(id) { delExp[id] = true; });
   var delInc = {};
   (existing.deletedIncomeIds || []).concat(incoming.deletedIncomeIds || []).forEach(function(id) { delInc[id] = true; });
+  var delPay = {};
+  (existing.deletedDebtPaymentIds || []).concat(incoming.deletedDebtPaymentIds || []).forEach(function(id) { delPay[id] = true; });
 
-  var exMap = {};
-  (existing.expenses || []).forEach(function(x) { if (x && x.id) exMap[x.id] = x; });
-  var mergedExpMap = {};
-  (existing.expenses || []).concat(incoming.expenses || []).forEach(function(x) {
-    if (x && x.id && !delExp[x.id]) mergedExpMap[x.id] = x;
-  });
-  var mergedExpenses = Object.keys(mergedExpMap).map(function(k) { return mergedExpMap[k]; })
-    .sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+  var exMap = {}, expMap = {};
+  (existing.expenses || []).forEach(function(x) { if (x && x.id) { exMap[x.id] = x; if (!delExp[x.id]) expMap[x.id] = x; } });
+  (incoming.expenses || []).forEach(function(x) { if (x && x.id && !delExp[x.id]) expMap[x.id] = x; });
+  var mergedExpenses = Object.keys(expMap).map(function(k) { return expMap[k]; }).sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
 
-  var inMap = {};
-  (existing.incomes || []).forEach(function(x) { if (x && x.id) inMap[x.id] = x; });
-  var mergedIncMap = {};
-  (existing.incomes || []).concat(incoming.incomes || []).forEach(function(x) {
-    if (x && x.id && !delInc[x.id]) mergedIncMap[x.id] = x;
-  });
-  var mergedIncomes = Object.keys(mergedIncMap).map(function(k) { return mergedIncMap[k]; })
-    .sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+  var inMap = {}, incMap = {};
+  (existing.incomes || []).forEach(function(x) { if (x && x.id) { inMap[x.id] = x; if (!delInc[x.id]) incMap[x.id] = x; } });
+  (incoming.incomes || []).forEach(function(x) { if (x && x.id && !delInc[x.id]) incMap[x.id] = x; });
+  var mergedIncomes = Object.keys(incMap).map(function(k) { return incMap[k]; }).sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+
+  var exPayMap = {}, payMap = {};
+  (existing.debtPayments || []).forEach(function(x) { if (x && x.id) { exPayMap[x.id] = x; if (!delPay[x.id]) payMap[x.id] = x; } });
+  (incoming.debtPayments || []).forEach(function(x) { if (x && x.id && !delPay[x.id]) payMap[x.id] = x; });
+  var mergedPayments = Object.keys(payMap).map(function(k) { return payMap[k]; }).sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
 
   var cardBalance = existing.cardBalance;
-  var loanReserve = existing.loanReserve || 0;
-  var extraReserve = existing.extraReserve || 0;
+  var loanReserve = Number(existing.loanReserve) || 0;
+  var extraReserve = Number(existing.extraReserve) || 0;
   var exOverride = existing.balanceOverrideTs || 0;
   var inOverride = incoming.balanceOverrideTs || 0;
 
   if (inOverride > exOverride) {
     cardBalance = incoming.cardBalance;
+    loanReserve = Number(incoming.loanReserve) || 0;
+    extraReserve = Number(incoming.extraReserve) || 0;
     (existing.expenses || []).forEach(function(x) {
       if (x && x.id && !delExp[x.id] && (x.ts || 0) > inOverride && !(incoming.expenses || []).some(function(y) { return y.id === x.id; })) {
-        cardBalance -= (Number(x.amount) || 0);
+        if ((x.source || 'Карта Ozon') === 'Карта Ozon') cardBalance -= (Number(x.amount) || 0);
       }
     });
   } else {
     mergedExpenses.forEach(function(x) {
-      if (!exMap[x.id] && (x.ts || 0) >= exOverride) cardBalance -= (Number(x.amount) || 0);
+      if (!exMap[x.id] && (x.ts || 0) >= exOverride && (x.source || 'Карта Ozon') === 'Карта Ozon') {
+        cardBalance -= (Number(x.amount) || 0);
+      }
     });
     (existing.expenses || []).forEach(function(x) {
-      if (x && x.id && delExp[x.id]) cardBalance += (Number(x.amount) || 0);
+      if (x && x.id && delExp[x.id] && (x.source || 'Карта Ozon') === 'Карта Ozon') {
+        cardBalance += (Number(x.amount) || 0);
+      }
     });
     mergedIncomes.forEach(function(x) {
       if (!inMap[x.id]) {
         cardBalance += (Number(x.toCard) || 0);
         loanReserve += (Number(x.toLoan) || 0);
         extraReserve += (Number(x.toExtra) || 0);
+      }
+    });
+    mergedPayments.forEach(function(p) {
+      if (!exPayMap[p.id]) {
+        var a = Number(p.amount) || 0;
+        if (p.source === 'Бронь кредитов') loanReserve = Math.max(0, loanReserve - a);
+        else if (p.source === 'Кредитки / Досрочка') extraReserve = Math.max(0, extraReserve - a);
+        else if (p.source === 'Карта Ozon') cardBalance -= a;
       }
     });
   }
@@ -770,8 +831,10 @@ function mergeServerState_(existing, incoming) {
   res.balanceOverrideTs = Math.max(exOverride, inOverride);
   res.expenses = mergedExpenses;
   res.incomes = mergedIncomes;
+  res.debtPayments = mergedPayments;
   res.deletedExpenseIds = Object.keys(delExp);
   res.deletedIncomeIds = Object.keys(delInc);
+  res.deletedDebtPaymentIds = Object.keys(delPay);
   return res;
 }`;
 
@@ -786,16 +849,18 @@ function mergeServerState_(existing, incoming) {
       ];
 
       const DEFAULT_DEBTS = [
-        { id: 'gpb_cc', name: 'КК Газпромбанк', type: 'Срочно', initial: 9000, paid: 0, monthly: 0, due: 'До 21 дек. 2026', rate: 'Грейс', priority: 1, isMortgage: false },
-        { id: 'tax', name: 'Транспортный налог', type: 'Срочно', initial: 7500, paid: 0, monthly: 0, due: 'До 31 дек. 2026', rate: 'Пени', priority: 1, isMortgage: false },
-        { id: 'tbank_jan', name: 'КК Т-Банк (1-й транш)', type: 'Срочно', initial: 44330, paid: 0, monthly: 0, due: 'До 20 янв. 2027', rate: 'Грейс', priority: 1, isMortgage: false },
-        { id: 'dev', name: 'Долг застройщику', type: 'С продажи Volvo', initial: 27000, paid: 0, monthly: 0, due: 'Перенос на фев. 2027', rate: '0%', priority: 2, isMortgage: false },
-        { id: 'wife_cc', name: 'КК Супруги', type: 'С продажи Volvo', initial: 55000, paid: 0, monthly: 0, due: 'До 7 мая 2027', rate: 'Грейс', priority: 2, isMortgage: false },
-        { id: 'tbank_may', name: 'КК Т-Банк (остаток)', type: 'Кредитка', initial: 168238, paid: 0, monthly: 0, due: 'До 26 мая 2027', rate: 'Грейс', priority: 2, isMortgage: false },
-        { id: 'gpb_loan', name: 'Газпромбанк (кредит)', type: 'Лавина №1', initial: 231317, paid: 0, monthly: 9017, due: '5-е число (до 2030)', rate: '~33,7%', priority: 3, isMortgage: false },
-        { id: 'ozon_loan', name: 'Озон Банк (кредит)', type: 'Лавина №2', initial: 777117, paid: 0, monthly: 26825, due: '13-е число (до 2031)', rate: '~31,4%', priority: 4, isMortgage: false },
-        { id: 'alfa_loan', name: 'Альфа-Банк (кредит)', type: 'Лавина №3', initial: 1063211, paid: 0, monthly: 33000, due: '24-е число (до 2031)', rate: '~25,6%', priority: 5, isMortgage: false },
-        { id: 'sber_mort', name: 'Сбербанк (ипотека)', type: 'Не гасить досрочно', initial: 4464833, paid: 0, monthly: 26866, due: '28-е число (до 2056)', rate: '~5,9%', priority: 6, isMortgage: true }
+        { id: 'gpb_cc', name: 'КК Газпромбанк', type: 'Срочно', initial: 9000, paid: 0, monthly: 0, due: 'до 21.12.2026', rate: 'Грейс', priority: 1, isMortgage: false },
+        { id: 'tax', name: 'Транспортный налог', type: 'Срочно', initial: 7500, paid: 0, monthly: 0, due: 'до 31.12.2026', rate: 'Пени', priority: 1, isMortgage: false },
+        { id: 'tbank_jan', name: 'КК Т-Банк (1-й транш)', type: 'Срочно', initial: 44330, paid: 0, monthly: 0, due: 'до 20.01.2027', rate: 'Грейс', priority: 1, isMortgage: false },
+        { id: 'dev', name: 'Долг застройщику (доп. работы)', type: 'С продажи Volvo', initial: 27000, paid: 0, monthly: 0, due: 'Перенос на фев. 2027', rate: '0%', priority: 2, isMortgage: false },
+        { id: 'wife_cc', name: 'КК Супруги', type: 'С продажи Volvo', initial: 55000, paid: 0, monthly: 0, due: 'до 07.05.2027', rate: 'Грейс', priority: 2, isMortgage: false },
+        { id: 'tbank_may', name: 'КК Т-Банк (остаток)', type: 'Кредитка', initial: 168238, paid: 0, monthly: 0, due: 'до 26.05.2027', rate: 'Грейс', priority: 2, isMortgage: false },
+        { id: 'gpb_loan', name: 'Газпромбанк (кредит наличными)', type: 'Лавина №1', initial: 231317, paid: 0, monthly: 9017, due: '5-е число (до 2030)', rate: '~33,7%', priority: 3, isMortgage: false },
+        { id: 'ozon_loan', name: 'Озон Банк (кредит наличными)', type: 'Лавина №2', initial: 777117, paid: 0, monthly: 26825, due: '13-е число (до 2031)', rate: '~31,4%', priority: 4, isMortgage: false },
+        { id: 'alfa_loan', name: 'Альфа-Банк (кредит наличными)', type: 'Лавина №3', initial: 1063211, paid: 0, monthly: 33000, due: '24-е число (до 2031)', rate: '~25,6%', priority: 5, isMortgage: false },
+        { id: 'sber_mort', name: 'Сбербанк (ипотека на студию)', type: 'Не гасить досрочно', initial: 4464833, paid: 0, monthly: 26866, due: '28-е число (до 2056)', rate: '~5,9%', priority: 6, isMortgage: true },
+        { id: 'split', name: 'Сплит (рассрочка)', type: 'Рассрочка', initial: 0, paid: 0, monthly: 0, due: 'После сверки', rate: '0%', priority: 2, isMortgage: false },
+        { id: 'dolyami', name: 'Долями (рассрочка)', type: 'Рассрочка', initial: 0, paid: 0, monthly: 0, due: 'После сверки', rate: '0%', priority: 2, isMortgage: false }
       ];
 
       const DEFAULT_SHOPPING = [
@@ -969,9 +1034,12 @@ function mergeServerState_(existing, incoming) {
         const nextPd = getNextPaydayInfo(today);
         return {
           basis: 'card',
-          cardBalance: 5973.56,
+          cardBalance: 0,
           loanReserve: 0,
           extraReserve: 0,
+          startCardBalance: 0,
+          startLoanReserve: 0,
+          startExtraReserve: 0,
           daysHorizon: nextPd.days,
           horizonEndDate: nextPd.targetDateKey,
           vacationMode: false,
@@ -984,8 +1052,10 @@ function mergeServerState_(existing, incoming) {
           resetTs: 0,
           deletedExpenseIds: [],
           deletedIncomeIds: [],
+          deletedDebtPaymentIds: [],
           incomes: [],
           expenses: [],
+          debtPayments: [],
           debts: JSON.parse(JSON.stringify(DEFAULT_DEBTS)),
           shopping: JSON.parse(JSON.stringify(DEFAULT_SHOPPING))
         };
@@ -996,8 +1066,10 @@ function mergeServerState_(existing, incoming) {
         const merged = Object.assign(base, rawObj || {});
         if (!Array.isArray(merged.expenses)) merged.expenses = [];
         if (!Array.isArray(merged.incomes)) merged.incomes = [];
+        if (!Array.isArray(merged.debtPayments)) merged.debtPayments = [];
         if (!Array.isArray(merged.deletedExpenseIds)) merged.deletedExpenseIds = [];
         if (!Array.isArray(merged.deletedIncomeIds)) merged.deletedIncomeIds = [];
+        if (!Array.isArray(merged.deletedDebtPaymentIds)) merged.deletedDebtPaymentIds = [];
         if (!Array.isArray(merged.debts) || merged.debts.length === 0) {
           merged.debts = JSON.parse(JSON.stringify(DEFAULT_DEBTS));
         }
@@ -1124,14 +1196,23 @@ function mergeServerState_(existing, incoming) {
         let loanReserve = Number(rem.loanReserve) || 0;
         let extraReserve = Number(rem.extraReserve) || 0;
 
+        // Merge debtPayments by ID
+        const delPaySet = new Set([...(rem.deletedDebtPaymentIds || []), ...(loc.deletedDebtPaymentIds || [])]);
+        const remPayMap = new Map();
+        (rem.debtPayments || []).forEach(p => { if (p && p.id) remPayMap.set(p.id, p); });
+        const locPayMap = new Map();
+        (loc.debtPayments || []).forEach(p => { if (p && p.id) locPayMap.set(p.id, p); });
+        const mergedPayMap = new Map();
+        (rem.debtPayments || []).forEach(p => { if (p && p.id && !delPaySet.has(p.id)) mergedPayMap.set(p.id, p); });
+        (loc.debtPayments || []).forEach(p => { if (p && p.id && !delPaySet.has(p.id)) mergedPayMap.set(p.id, p); });
+        const mergedDebtPayments = Array.from(mergedPayMap.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
         if (locOverrideTs > remOverrideTs) {
-          // This device manually set exact balance more recently than cloud
           cardBalance = loc.cardBalance;
           loanReserve = Number(loc.loanReserve) || 0;
           extraReserve = Number(loc.extraReserve) || 0;
-          // Apply remote expenses/incomes created AFTER the manual override
           mergedExpenses.forEach(e => {
-            if (!locExpMap.has(e.id) && (e.ts || 0) > locOverrideTs) {
+            if (!locExpMap.has(e.id) && (e.ts || 0) > locOverrideTs && (e.source || 'Карта Ozon') === 'Карта Ozon') {
               cardBalance -= (Number(e.amount) || 0);
             }
           });
@@ -1142,15 +1223,22 @@ function mergeServerState_(existing, incoming) {
               extraReserve += (Number(inc.toExtra) || 0);
             }
           });
+          mergedDebtPayments.forEach(p => {
+            if (!locPayMap.has(p.id) && (p.ts || 0) > locOverrideTs) {
+              const a = Number(p.amount) || 0;
+              if (p.source === 'Бронь кредитов') loanReserve = Math.max(0, loanReserve - a);
+              else if (p.source === 'Кредитки / Досрочка') extraReserve = Math.max(0, extraReserve - a);
+              else if (p.source === 'Карта Ozon') cardBalance -= a;
+            }
+          });
         } else {
-          // Cloud is baseline; apply local-only additions and local-only deletions
           mergedExpenses.forEach(e => {
-            if (!remExpMap.has(e.id) && (e.ts || 0) >= remOverrideTs) {
+            if (!remExpMap.has(e.id) && (e.ts || 0) >= remOverrideTs && (e.source || 'Карта Ozon') === 'Карта Ozon') {
               cardBalance -= (Number(e.amount) || 0);
             }
           });
           (rem.expenses || []).forEach(e => {
-            if (e && e.id && delExpSet.has(e.id) && !(rem.deletedExpenseIds || []).includes(e.id)) {
+            if (e && e.id && delExpSet.has(e.id) && !(rem.deletedExpenseIds || []).includes(e.id) && (e.source || 'Карта Ozon') === 'Карта Ozon') {
               cardBalance += (Number(e.amount) || 0);
             }
           });
@@ -1159,6 +1247,14 @@ function mergeServerState_(existing, incoming) {
               cardBalance += (Number(inc.toCard) || 0);
               loanReserve += (Number(inc.toLoan) || 0);
               extraReserve += (Number(inc.toExtra) || 0);
+            }
+          });
+          mergedDebtPayments.forEach(p => {
+            if (!remPayMap.has(p.id)) {
+              const a = Number(p.amount) || 0;
+              if (p.source === 'Бронь кредитов') loanReserve = Math.max(0, loanReserve - a);
+              else if (p.source === 'Кредитки / Досрочка') extraReserve = Math.max(0, extraReserve - a);
+              else if (p.source === 'Карта Ozon') cardBalance -= a;
             }
           });
         }
@@ -1202,10 +1298,15 @@ function mergeServerState_(existing, incoming) {
           settingsUpdatedAt: Math.max(Number(loc.settingsUpdatedAt) || 0, Number(rem.settingsUpdatedAt) || 0),
           balanceOverrideTs: Math.max(locOverrideTs, remOverrideTs),
           resetTs: Math.max(Number(loc.resetTs) || 0, Number(rem.resetTs) || 0),
+          startCardBalance: typeof settingsSrc.startCardBalance === 'number' ? settingsSrc.startCardBalance : (rem.startCardBalance || 0),
+          startLoanReserve: typeof settingsSrc.startLoanReserve === 'number' ? settingsSrc.startLoanReserve : (rem.startLoanReserve || 0),
+          startExtraReserve: typeof settingsSrc.startExtraReserve === 'number' ? settingsSrc.startExtraReserve : (rem.startExtraReserve || 0),
           deletedExpenseIds: Array.from(delExpSet),
           deletedIncomeIds: Array.from(delIncSet),
+          deletedDebtPaymentIds: Array.from(delPaySet),
           incomes: mergedIncomes,
           expenses: mergedExpenses,
+          debtPayments: mergedDebtPayments,
           debts: mergedDebts,
           shopping: mergedShopping
         };
@@ -1454,17 +1555,25 @@ function mergeServerState_(existing, incoming) {
         return state.expenses.filter(e => getItemMonthKey(e) === today.monthKey);
       }
 
+      function getCurrentMonthEverydayExpenses() {
+        return getCurrentMonthExpenses().filter(e => (e.budgetScope || 'Быт') === 'Быт');
+      }
+
       function getSpentByDay(day) {
-        return getCurrentMonthExpenses().filter(e => e.day === day).reduce((sum, e) => sum + e.amount, 0);
+        return getCurrentMonthEverydayExpenses().filter(e => e.day === day).reduce((sum, e) => sum + e.amount, 0);
+      }
+
+      function getOzonSpentByDay(day) {
+        return getCurrentMonthExpenses().filter(e => e.day === day && (e.source || 'Карта Ozon') === 'Карта Ozon').reduce((sum, e) => sum + e.amount, 0);
       }
 
       function getTotalMonthSpent() {
-        return getCurrentMonthExpenses().reduce((sum, e) => sum + e.amount, 0);
+        return getCurrentMonthEverydayExpenses().reduce((sum, e) => sum + e.amount, 0);
       }
 
       function getSpentBeforeToday() {
         const today = getTodayInfo();
-        return getCurrentMonthExpenses().filter(e => e.day < today.day).reduce((sum, e) => sum + e.amount, 0);
+        return getCurrentMonthEverydayExpenses().filter(e => e.day < today.day).reduce((sum, e) => sum + e.amount, 0);
       }
 
       function updateSyncIndicators(ok) {
@@ -1521,9 +1630,10 @@ function mergeServerState_(existing, incoming) {
 
         if (isCard) {
           daysLeft = getDaysLeftInHorizon();
-          const cardStartOfToday = state.cardBalance + spentToday;
+          const spentTodayOzon = getOzonSpentByDay(today.day);
+          const cardStartOfToday = state.cardBalance + spentTodayOzon;
           dailyNorm = Math.round(cardStartOfToday / daysLeft);
-          todayRemaining = dailyNorm - spentToday;
+          todayRemaining = dailyNorm - spentTodayOzon;
           remainingPool = state.cardBalance;
 
           document.getElementById('heroLabel').textContent = 'Можно потратить сегодня (с карты)';
@@ -1732,6 +1842,8 @@ function mergeServerState_(existing, incoming) {
             <div class="flex items-center gap-1.5">
               <span class="text-xs font-bold text-slate-800 truncate">${escHtml(cat.name)}</span>
               <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">${escHtml(e.who)}</span>
+              ${(e.source && e.source !== 'Карта Ozon') ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700">${escHtml(e.source)}</span>` : ''}
+              ${(e.budgetScope === 'Вне лимита') ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700">Вне лимита</span>` : ''}
             </div>
             <div class="text-[11px] text-slate-500 truncate mt-0.5">${subtitle}</div>
           </div>
@@ -1750,14 +1862,17 @@ function mergeServerState_(existing, incoming) {
             const id = btn.dataset.del;
             const target = state.expenses.find(x => x.id === id);
             if (target) {
-              state.cardBalance = Math.round((state.cardBalance + target.amount) * 100) / 100;
+              const fromOzon = (target.source || 'Карта Ozon') === 'Карта Ozon';
+              if (fromOzon) {
+                state.cardBalance = Math.round((state.cardBalance + target.amount) * 100) / 100;
+              }
               state.expenses = state.expenses.filter(x => x.id !== id);
               if (!state.deletedExpenseIds.includes(id)) {
                 state.deletedExpenseIds.push(id);
               }
               saveState(true);
               renderAll();
-              showToast('Запись удалена, ' + fmt(target.amount) + ' возвращено на карту');
+              showToast(fromOzon ? ('Запись удалена, ' + fmt(target.amount) + ' возвращено на карту Ozon') : 'Запись удалена');
             }
           });
         });
@@ -2106,6 +2221,9 @@ function mergeServerState_(existing, incoming) {
         const days = Math.max(1, Math.round(Number(document.getElementById('daysHorizonInput').value) || getDaysLeftInHorizon()));
         if (isNaN(val) || val < 0) { showToast('Введите корректный остаток'); return; }
         state.cardBalance = val;
+        if (!state.expenses || state.expenses.length === 0) {
+          state.startCardBalance = val;
+        }
         state.daysHorizon = days;
         state.horizonEndDate = addCalendarDays(today.dateKey, days);
         state.balanceOverrideTs = Date.now();
@@ -2131,6 +2249,29 @@ function mergeServerState_(existing, incoming) {
         });
       });
 
+      let currentExpSource = 'Карта Ozon';
+      let currentExpScope = 'Быт';
+
+      function renderSourceScopeButtons() {
+        document.querySelectorAll('.src-btn').forEach(b => {
+          const on = b.dataset.source === currentExpSource;
+          b.className = 'src-btn px-2 py-1.5 rounded-lg border transition truncate ' +
+            (on ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600');
+        });
+        document.querySelectorAll('.scope-btn').forEach(b => {
+          const on = b.dataset.scope === currentExpScope;
+          b.className = 'scope-btn px-2 py-1.5 rounded-lg border transition ' +
+            (on ? (b.dataset.scope === 'Вне лимита' ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-emerald-600 bg-emerald-50 text-emerald-800') : 'border-slate-200 bg-white text-slate-600');
+        });
+      }
+
+      document.querySelectorAll('.src-btn').forEach(b => {
+        b.addEventListener('click', () => { currentExpSource = b.dataset.source; renderSourceScopeButtons(); });
+      });
+      document.querySelectorAll('.scope-btn').forEach(b => {
+        b.addEventListener('click', () => { currentExpScope = b.dataset.scope; renderSourceScopeButtons(); });
+      });
+
       document.getElementById('btnAddQuickExpense').addEventListener('click', () => {
         checkDayRollover(false);
         const today = getTodayInfo();
@@ -2142,13 +2283,22 @@ function mergeServerState_(existing, incoming) {
           showToast('Введите сумму расхода');
           return;
         }
+        // Duplicate guard: check identical amount in the last 3 days
+        const nowTs = Date.now();
+        const dup = state.expenses.find(e => e.amount === amount && Math.abs(nowTs - (e.ts || 0)) <= 3 * 86400000);
+        if (dup) {
+          const dupDesc = `${dup.who || ''}, ${dup.dateStr || dup.day}${dup.note ? ' — ' + dup.note : ''}`;
+          if (!confirm(`Похожая трата на ${fmt(amount)} уже есть (${dupDesc}). Всё равно добавить?`)) {
+            return;
+          }
+        }
         const catObj = CATEGORIES.find(c => c.id === devicePrefs.selectedCat);
         const expDay = devicePrefs.selectedDay || today.day;
         const dd = String(expDay).padStart(2, '0');
         const mm = String(today.month + 1).padStart(2, '0');
 
         state.expenses.push({
-          id: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          id: 'exp_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
           day: expDay,
           monthKey: today.monthKey,
           dateKey: `${today.year}-${mm}-${dd}`,
@@ -2157,15 +2307,23 @@ function mergeServerState_(existing, incoming) {
           cat: devicePrefs.selectedCat,
           catName: catObj ? (catObj.sheetName || catObj.name) : devicePrefs.selectedCat,
           note: noteInput.value.trim(),
+          source: currentExpSource,
+          budgetScope: currentExpScope,
           amount: amount,
-          ts: Date.now()
+          ts: nowTs
         });
-        state.cardBalance = Math.round((state.cardBalance - amount) * 100) / 100;
+        if (currentExpSource === 'Карта Ozon') {
+          state.cardBalance = Math.round((state.cardBalance - amount) * 100) / 100;
+        }
         amtInput.value = '';
         noteInput.value = '';
+        // Reset scope & source back to everyday Ozon default after entry
+        currentExpSource = 'Карта Ozon';
+        currentExpScope = 'Быт';
+        renderSourceScopeButtons();
         saveState(true);
         renderAll();
-        showToast('Расход −' + fmt(amount) + ' · На карте ' + fmt(state.cardBalance));
+        showToast('Расход −' + fmt(amount) + ' · На карте Ozon ' + fmt(state.cardBalance));
       });
 
       document.getElementById('btnQuickAddTop').addEventListener('click', () => {
@@ -2231,11 +2389,19 @@ function mergeServerState_(existing, incoming) {
         if (d) document.getElementById('debtPayInput').value = Math.max(0, d.initial - d.paid);
       });
       document.getElementById('btnConfirmDebtPay').addEventListener('click', () => {
+        const today = getTodayInfo();
         const d = state.debts.find(x => x.id === modalDebtId);
         const val = Math.round(Number(document.getElementById('debtPayInput').value));
         const src = document.getElementById('debtPaySource').value;
         if (!d || !val || val <= 0) { showToast('Введите корректную сумму'); return; }
-        d.paid = Math.min(d.initial, d.paid + val);
+        const srcMap = {
+          loan: 'Бронь кредитов',
+          extra: 'Кредитки / Досрочка',
+          card: 'Карта Ozon',
+          other: 'Другая карта / Нал'
+        };
+        const sheetSrc = srcMap[src] || 'Другая карта / Нал';
+        d.paid = d.initial > 0 ? Math.min(d.initial, d.paid + val) : (d.paid + val);
         if (src === 'extra') {
           state.extraReserve = Math.max(0, Math.round((state.extraReserve - val) * 100) / 100);
         } else if (src === 'loan') {
@@ -2243,10 +2409,22 @@ function mergeServerState_(existing, incoming) {
         } else if (src === 'card') {
           state.cardBalance = Math.round((state.cardBalance - val) * 100) / 100;
         }
+        if (!Array.isArray(state.debtPayments)) state.debtPayments = [];
+        state.debtPayments.push({
+          id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          dateKey: today.dateKey,
+          monthKey: today.monthKey,
+          debtId: d.id,
+          debtName: d.name,
+          amount: val,
+          source: sheetSrc,
+          note: 'Оплата через приложение (' + (devicePrefs.selectedWho || 'Семья') + ')',
+          ts: Date.now()
+        });
         saveState(true);
         closeDebtModal();
         renderAll();
-        showToast('Платёж ' + fmt(val) + ' учтён');
+        showToast('Платёж ' + fmt(val) + ' учтён (' + sheetSrc + ')');
       });
 
       document.getElementById('btnResetShop').addEventListener('click', () => {
@@ -2368,12 +2546,7 @@ function mergeServerState_(existing, incoming) {
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { scope: './' })
-          .then((reg) => {
-            // Check for updates periodically when app is reopened
-            reg.update().catch(() => {});
-          })
-          .catch((err) => console.warn('SW registration failed:', err));
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
   </script>
